@@ -68,7 +68,9 @@ async function asUsta(req, active = true) {
   if (active && u.status !== 'active') throw new Bad('Hesabınız aktiv deyil.', 403);
   return u;
 }
-function asAdmin(req) { const s = read(req, 'admin'); if (!adminOk || !s || !same(s.sig, sign(s.body, ADMIN))) throw new Bad('Daxil olun.', 401); }
+// Parol uyğun deyilsə, giriş tam bağlıdır; səbəb admin səhifəsində yazılır
+function needAdmin() { if (!adminOk) throw new Bad(ADMIN ? 'ADMIN_PASSWORD 12 simvoldan qısadır. Vercel-də daha uzun parol yazın və saytı yenidən deploy edin.' : 'ADMIN_PASSWORD bu saytda tapılmadı. Vercel-də Production üçün əlavə edin və yenidən deploy edin.', 503); }
+function asAdmin(req) { needAdmin(); const s = read(req, 'admin'); if (!s || !same(s.sig, sign(s.body, ADMIN))) throw new Bad('Daxil olun.', 401); }
 
 const expire = async () => { const r = await q(`update orders set status='admin' where status='yeni' and created < now() - ${WAIT} returning id`); for (const o of r) await log(o.id, '10 dəqiqəyə götürən olmadı, adminə düşdü'); };
 const FIT = `u.status='active' and u.online and u.skills @> to_jsonb(o.svc) and u.areas @> to_jsonb(o.area) and not exists(select 1 from passes p where p.order_id=o.id and p.usta_id=u.id)`;
@@ -146,7 +148,7 @@ const A = {
   },
 
   async adminLogin(b, { ip, res }) {
-    if (!adminOk) throw new Bad('Admin parolu hələ qurulmayıb.', 503);
+    needAdmin();
     await limit('ad:' + ip, 8, 15); await limit('ad:all', 40, 15);
     if (!same(String(b.pass || ''), ADMIN)) { await hit('ad:' + ip); await hit('ad:all'); throw new Bad('Parol səhvdir.', 401); }
     res.setHeader('Set-Cookie', cookie('admin', 0, ADMIN, 7));
