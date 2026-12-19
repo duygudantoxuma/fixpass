@@ -1,11 +1,12 @@
 // FixPass server: bütün əməliyyatlar POST /api/app {action, ...}
-// Vercel ayarları: DATABASE_URL (Neon), ADMIN_PASSWORD (ən az 12 simvol)
+// Vercel ayarları: DATABASE_URL (Neon), ADMIN_PASSWORD
+// Parol 6-11 simvol: sınaq rejimi (sayt yeni sistemi hamıya göstərmir, sifariş qəbulu açılmır). 12+ simvol: tam rejim
 import { neon } from '@neondatabase/serverless';
 import { randomBytes, scryptSync, timingSafeEqual, createHmac, createHash } from 'node:crypto';
 
 const URL_ = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 const ADMIN = process.env.ADMIN_PASSWORD || '';
-const adminOk = ADMIN.length >= 12;
+const adminOk = ADMIN.length >= 6, strong = ADMIN.length >= 12;
 const sql = URL_ ? neon(URL_) : null;
 const q = (t, p = []) => sql.query(t, p);
 const WAIT = "interval '10 minutes'";
@@ -69,7 +70,7 @@ async function asUsta(req, active = true) {
   return u;
 }
 // Parol uyğun deyilsə, giriş tam bağlıdır; səbəb admin səhifəsində yazılır
-function needAdmin() { if (!adminOk) throw new Bad(ADMIN ? 'ADMIN_PASSWORD 12 simvoldan qısadır. Vercel-də daha uzun parol yazın və saytı yenidən deploy edin.' : 'ADMIN_PASSWORD bu saytda tapılmadı. Vercel-də Production üçün əlavə edin və yenidən deploy edin.', 503); }
+function needAdmin() { if (!adminOk) throw new Bad(ADMIN ? 'ADMIN_PASSWORD 6 simvoldan qısadır. Vercel-də daha uzun parol yazın və saytı yenidən deploy edin.' : 'ADMIN_PASSWORD bu saytda tapılmadı. Vercel-də Production üçün əlavə edin və yenidən deploy edin.', 503); }
 function asAdmin(req) { needAdmin(); const s = read(req, 'admin'); if (!s || !same(s.sig, sign(s.body, ADMIN))) throw new Bad('Daxil olun.', 401); }
 
 const expire = async () => { const r = await q(`update orders set status='admin' where status='yeni' and created < now() - ${WAIT} returning id`); for (const o of r) await log(o.id, '10 dəqiqəyə götürən olmadı, adminə düşdü'); };
@@ -88,12 +89,12 @@ const ustaView = u => ({ id: u.id, name: u.name, tel: u.tel, skills: u.skills, a
 
 /* ---------- əməliyyatlar ---------- */
 const A = {
-  async status() { const o = await q(`select value from settings where key='open'`); return { ready: adminOk, open: adminOk && o[0]?.value === '1' }; },
+  async status() { const o = await q(`select value from settings where key='open'`); return { ready: strong, open: strong && o[0]?.value === '1' }; },
 
-  async order(b, { ip }) {
-    if (!(await A.status()).open) throw new Bad('Sifariş qəbulu hələ açılmayıb.', 403);
+  async order(b, { ip, test }) {
+    if (!test && !(await A.status()).open) throw new Bad('Sifariş qəbulu hələ açılmayıb.', 403);
     const svc = int(b.svc, 0, 7, 'Xidməti seçin.'), area = int(b.area, 0, 11, 'Rayonu seçin.'), prob = str(b.prob, 3, 1000, 'Problemi yazın.'), whn = str(b.whn, 2, 60, 'Vaxtı seçin.'), name = str(b.name, 2, 60, 'Adınızı yazın.'), tel = phone(b.tel);
-    await limit('order:' + ip, 5, 60); await limit('ordertel:' + tel, 5, 60); await hit('order:' + ip); await hit('ordertel:' + tel);
+    if (!test) { await limit('order:' + ip, 5, 60); await limit('ordertel:' + tel, 5, 60); await hit('order:' + ip); await hit('ordertel:' + tel); }
     const token = randomBytes(18).toString('base64url');
     const { id } = (await q(`insert into orders(token,svc,area,prob,whn,name,tel) values($1,$2,$3,$4,$5,$6,$7) returning id`, [token, svc, area, prob, whn, name, tel]))[0];
     await log(id, 'Sifariş yaradıldı'); await dispatch(id); return { token, id };
@@ -158,9 +159,10 @@ const A = {
     const orders = await q(`select o.id,o.svc,o.area,o.prob,o.whn,o.name,o.tel,o.status,o.usta,o.est,o.price,o.rate,o.star,o.comp,o.comp_done,${ms('o.comp_at')} as comp_at,${ms('o.created')} as created,${ms('o.finished')} as finished,(select coalesce(jsonb_agg(jsonb_build_array(${ms('l.at')},l.text) order by l.id),'[]') from log l where l.order_id=o.id) as log from orders o order by o.id desc limit 200`);
     const ustas = await q(`select u.id,u.name,u.tel,u.skills,u.areas,u.exp,u.status,u.online,u.checks,u.rate,${RATE} as eff,${RATING} as rating,${ms('u.created')} as created from ustas u where status<>'deleted' order by (status='pending') desc, id desc`);
     const t = (await q(`select coalesce(sum(price),0)::float8 as sum, coalesce(sum(price*rate),0)::float8 as fee from orders where status='bitdi'`))[0];
-    return { orders, ustas, total: t, open: (await A.status()).open, now: Date.now() };
+    return { orders, ustas, total: t, open: (await A.status()).open, test: !strong, now: Date.now() };
   },
-  async setOpen(b, { req }) { asAdmin(req); if (b.open && !(await q(`select 1 as x from ustas where status='active' limit 1`)).length) throw new Bad('Əvvəlcə ən azı bir ustanı yoxlayıb təsdiqləyin.', 409); await q(`insert into settings(key,value) values('open',$1) on conflict(key) do update set value=excluded.value`, [b.open ? '1' : '0']); },
+  async testOrder(b, { req, ip }) { asAdmin(req); return A.order({ ...b, name: 'Sınaq müştəri', tel: '0500000000', whn: 'Bu gün' }, { ip, test: true }); },
+  async setOpen(b, { req }) { asAdmin(req); if (b.open && !strong) throw new Bad('Sayt sınaq rejimindədir. Sifarişləri hamıya açmaq üçün əvvəlcə admin parolunu ən azı 12 simvol edin.', 409); if (b.open && !(await q(`select 1 as x from ustas where status='active' limit 1`)).length) throw new Bad('Əvvəlcə ən azı bir ustanı yoxlayıb təsdiqləyin.', 409); await q(`insert into settings(key,value) values('open',$1) on conflict(key) do update set value=excluded.value`, [b.open ? '1' : '0']); },
   async assign(b, { req }) { asAdmin(req); const id = ID(b.id), u = (await q(`select id,name from ustas where id=$1 and status='active'`, [ID(b.usta)]))[0]; if (!u) throw new Bad('Usta tapılmadı.'); await move(`update orders set status='qebul', usta=$2 where id=$1 and status in('yeni','admin') returning id`, [id, u.id]); await log(id, `Admin ${u.name} ustanı təyin etdi`); },
   async drop(b, { req }) { asAdmin(req); const id = ID(b.id); await move(`update orders set status='legv' where id=$1 and status not in('bitdi','legv') returning id`, [id]); await log(id, 'Admin sifarişi ləğv etdi'); },
   async checks(b, { req }) { asAdmin(req); const c = Array.isArray(b.checks) ? [...new Set(b.checks.map(Number))].filter(x => Number.isInteger(x) && x >= 0 && x < 5) : []; await q(`update ustas set checks=$2::jsonb where id=$1`, [ID(b.id), JSON.stringify(c)]); },
