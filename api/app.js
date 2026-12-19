@@ -55,6 +55,7 @@ async function setup() {
   if (!done) for (const s of SCHEMA) await q(s);
   if (!(await q(`select 1 as x from settings where key='schema2'`)).length) for (const s of SCHEMA2) await q(s);
   if (!(await q(`select 1 as x from settings where key='schema3'`)).length) for (const s of SCHEMA3) await q(s);
+  if (!(await q(`select 1 as x from settings where key='schema4'`)).length) { await q(`update settings set value=jsonb_set(value::jsonb,'{cap}','5')::text where key='rules' and (value::jsonb->>'cap')::float8=0`); await q(`insert into settings(key,value) values('schema4','1') on conflict do nothing`); }
   await q(`insert into settings(key,value) values('secret',$1) on conflict do nothing`, [randomBytes(32).toString('hex')]);
   secret = (await q(`select value from settings where key='secret'`))[0].value;
 }
@@ -104,7 +105,7 @@ async function asAdmin(req, owner) {
 }
 
 /* ---------- Telegram: bildiriş və nömrə təsdiqi ---------- */
-const SVC = ['Santexnika', 'Elektrik', 'Kombi və istilik', 'Kondisioner', 'Məişət texnikası', 'Qaz xətti və quraşdırma', 'FixPass Plus üzvlüyü', 'Başqa iş'];
+const SVC = ['Santexnika', 'Elektrik', 'Kombi və istilik', 'Kondisioner', 'Məişət texnikası', 'Quraşdırma', 'FixPass Plus üzvlüyü', 'Başqa iş'];
 const AREA = ['Binəqədi', 'Xətai', 'Xəzər', 'Qaradağ', 'Nərimanov', 'Nəsimi', 'Nizami', 'Pirallahı', 'Sabunçu', 'Səbail', 'Suraxanı', 'Yasamal'];
 const getS = async k => (await q(`select value from settings where key=$1`, [k]))[0]?.value || '';
 const setS = (k, v) => q(`insert into settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value`, [k, v]);
@@ -198,12 +199,13 @@ async function tidy() {
 }
 const RATING = `(select round(avg(star),1)::float8 from orders r where r.usta=u.id and r.star is not null)`;
 const r2 = n => Math.round(n * 100) / 100;
-async function rules() { let r = {}; try { r = JSON.parse(await getS('rules') || '{}'); } catch {} return { first: 15, cash: 5, cap: 0, ...r }; }
-/* İlk sifariş endirimi və keşbek. Ustanın payı dəyişmir, endirim FixPass-ın hesabınadır */
+async function rules() { let r = {}; try { r = JSON.parse(await getS('rules') || '{}'); } catch {} return { first: 15, cash: 5, cap: 5, ...r }; }
+/* Komissiyası 0% olan ustada ilk sifariş endirimi yoxdur: əks halda saxta sifarişlə FixPass-dan pul çıxarmaq olar. Limit hər ikisinə aiddir.
+   İlk sifariş endirimi və keşbek. Ustanın payı dəyişmir, endirim FixPass-ın hesabınadır */
 async function quote(id, price) {
-  const o = (await q(`select tel from orders where id=$1`, [id]))[0], r = await rules(); if (!o?.tel) return { disc: 0, used: 0 };
+  const o = (await q(`select o.tel, ${RATE} as eff from orders o left join ustas u on u.id=o.usta where o.id=$1`, [id]))[0], r = await rules(); if (!o?.tel) return { disc: 0, used: 0 };
   const w = (await q(`select count(*) filter (where status='bitdi' or disc>0)::int as n, (coalesce(sum(cb) filter (where status='bitdi'),0) - coalesce(sum(used),0))::float8 as bal from orders where tel=$1 and id<>$2 and status<>'legv'`, [o.tel, id]))[0];
-  let disc = w.n ? 0 : r2(price * r.first / 100); if (r.cap > 0) disc = Math.min(disc, r.cap);
+  let disc = w.n || !o.eff ? 0 : r2(price * r.first / 100); if (r.cap > 0) disc = Math.min(disc, r.cap);
   return { disc, used: r2(Math.max(0, Math.min(w.bal, price - disc))) };
 }
 const setPrice = async (id, p, st) => { const d = await quote(id, p); await q(`update orders set price=$2, disc=$3, used=$4, status=$5, nprice=null, nnote=null where id=$1`, [id, p, d.disc, d.used, st]); return r2(p - d.disc - d.used); };
@@ -217,7 +219,7 @@ const ustaView = u => ({ id: u.id, name: u.name, tel: u.tel, skills: u.skills, a
 /* ---------- əməliyyatlar ---------- */
 const A = {
   async status() { const o = await q(`select value from settings where key='open'`); let info = {}; try { info = JSON.parse(await getS('info') || '{}'); } catch {}
-    return { ready: strong, test: adminOk && !strong, open: strong && o[0]?.value === '1', info, legal: await getS('legal') === '1', rules: await rules(), prices: JSON.parse(await getS('prices') || '[]') }; },
+    return { ready: strong, test: adminOk && !strong, open: strong && o[0]?.value === '1', info, legal: await getS('legal') === '1', rules: { ...await rules(), show: (await q(`select count(*)>0 and bool_and((${RATE})>0) as ok from ustas u where u.status='active'`))[0].ok === true }, prices: JSON.parse(await getS('prices') || '[]') }; },
 
   async order(b, { ip, test, self }) {
     if (!test && !(await A.status()).open) throw new Bad('Sifariş qəbulu hələ açılmayıb.', 403);
@@ -286,7 +288,7 @@ const A = {
   },
   async pass(b, { req }) { const u = await asUsta(req), id = ID(b.id); if ((await q(`insert into passes(order_id,usta_id) select id,$2::int from orders where id=$1 and status='yeni' on conflict do nothing returning order_id`, [id, u.id])).length) { await log(id, `${u.name} imtina etdi`); await dispatch(id); } },
   async price(b, { req }) { const u = await asUsta(req), p = money(b.price), id = ID(b.id); await move(`select id from orders where id=$1 and usta=$2 and status in('qebul','qiymet')`, [id, u.id]); const pay = await setPrice(id, p, 'qiymet'); await log(id, `Usta yekun qiymət göndərdi: ${azn(p)}`); await tell(id, 'musteri', (_, h) => `${h}: yekun qiymət ${azn(p)}${pay < p ? `, endirimlə ödəyəcəyiniz ${azn(pay)}` : ''}. Təsdiqləməsəniz, iş başlamayacaq.`); },
-  async finish(b, { req }) { const u = await asUsta(req), id = ID(b.id); await move(`update orders set status='bitdi', finished=now(), rate=$3, cb=round(((price-disc-used)*$4::float8/100)::numeric,2)::float8 where id=$1 and usta=$2 and status='isde' returning id`, [id, u.id, u.eff, (await rules()).cash]); await log(id, 'İş tamamlandı, 30 günlük zəmanət başladı'); await tell(id, 'musteri', (_, h) => `${h}: iş tamamlandı. 30 gün zəmanət var. Ustanı qiymətləndirin.`); },
+  async finish(b, { req }) { const u = await asUsta(req), id = ID(b.id); await move(`update orders set status='bitdi', finished=now(), rate=$3, cb=least(round(((price-disc-used)*$4::float8/100)::numeric,2)::float8, case when $5::float8>0 then $5::float8 else 1e9 end) where id=$1 and usta=$2 and status='isde' returning id`, [id, u.id, u.eff, (await rules()).cash, (await rules()).cap]); await log(id, 'İş tamamlandı, 30 günlük zəmanət başladı'); await tell(id, 'musteri', (_, h) => `${h}: iş tamamlandı. 30 gün zəmanət var. Ustanı qiymətləndirin.`); },
   async release(b, { req }) {
     const u = await asUsta(req), id = ID(b.id), why = str(b.why, 3, 200, 'Səbəbi yazın.');
     await move(`update orders set status='yeni', usta=null, est=null, price=null, disc=0, used=0, created=now() where id=$1 and usta=$2 and status in('qebul','qiymet') returning id`, [id, u.id]);

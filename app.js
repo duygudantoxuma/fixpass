@@ -1,7 +1,7 @@
 // Usta, admin və izləmə səhifələrinin ortaq hissəsi
 export const $=i=>document.getElementById(i);
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-export const SVC=["Santexnika","Elektrik","Kombi və istilik","Kondisioner","Məişət texnikası","Qaz xətti və quraşdırma","FixPass Plus üzvlüyü","Başqa iş"];
+export const SVC=["Santexnika","Elektrik","Kombi və istilik","Kondisioner","Məişət texnikası","Quraşdırma","FixPass Plus üzvlüyü","Başqa iş"];
 export const AREA=["Binəqədi","Xətai","Xəzər","Qaradağ","Nərimanov","Nəsimi","Nizami","Pirallahı","Sabunçu","Səbail","Suraxanı","Yasamal"];
 export const ST={nomre:["Nömrə təsdiqi gözlənir","a"],yeni:["Usta axtarılır","a"],admin:["Admin təyin etməlidir","a"],qebul:["Usta təyin olunub",""],qiymet:["Qiymət təsdiqi gözlənir","a"],isde:["İş gedir","g"],elave:["Əlavə iş təsdiqi gözlənir","a"],bitdi:["Tamamlanıb","x"],legv:["Ləğv edilib","x"]};
 export const tag=o=>`<span class="tag ${ST[o.status][1]}">${ST[o.status][0]}</span>`;
