@@ -44,7 +44,7 @@ details summary{cursor:pointer;min-height:32px;color:var(--link);font-weight:600
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),M=60000,WAIT=10*M,KEY='fixpass-panel-1';
-const SVC=["Santexnika","Elektrik","Kombi və istilik","Kondisioner","Məişət texnikası","Quraşdırma"],AREA=["Binəqədi","Xətai","Xəzər","Qaradağ","Nərimanov","Nəsimi","Nizami","Pirallahı","Sabunçu","Səbail","Suraxanı","Yasamal"],CHECK=["Şəxsiyyət","İş təcrübəsi","İxtisas","Tövsiyələr","Sınaq sifarişi"];
+const SVC=["Santexnika","Elektrik","Kombi və istilik","Kondisioner","Məişət texnikası","Qaz xətti və quraşdırma"],AREA=["Binəqədi","Xətai","Xəzər","Qaradağ","Nərimanov","Nəsimi","Nizami","Pirallahı","Sabunçu","Səbail","Suraxanı","Yasamal"],CHECK=["Şəxsiyyət","İş təcrübəsi","İxtisas","Tövsiyələr","Sınaq sifarişi"];
 const ST={yeni:["Usta axtarılır","a"],admin:["Admin təyin etməlidir","a"],qebul:["Usta təyin olunub",""],qiymet:["Qiymət təsdiqi gözlənir","a"],isde:["İş gedir","g"],bitdi:["Tamamlanıb","x"],legv:["Ləğv edilib","x"]};
 const seed=()=>{const n=Date.now(),o=(id,x)=>({id,when:"Bu gün, 15:00–18:00",no:[],log:[],...x});return{next:1046,me:1,
  us:[{id:1,name:"Elvin Məmmədov",tel:"+994 50 555 01 11",sk:[0,2],ar:[5,11,9,4],exp:9,rate:.15,r:[5,5,4,5],on:1,ok:1,ck:[1,1,1,1,1]},

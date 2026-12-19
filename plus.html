@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FixPass Plus</title>
+<link rel="icon" href="mark.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap"><link rel="stylesheet" href="app.css"></head><body>
+<header><div class="in"><a class="logo" href="index.html" aria-label="FixPass əsas səhifə"><img src="mark.png" alt=""><img src="word.png" alt="FixPass"></a></div></header>
+<main><div class="in" id="app"><p>Yüklənir…</p></div></main><div id="toast" role="status"></div>
+<script type="module">
+import {$,esc,api,wire} from './app.js';let s={};try{s=await api('status')}catch{}
+const p=s.rules?.plus??10;
+$('app').innerHTML=`<div class="narrow st"><h1>FixPass Plus</h1><div class="side"><div class="kv"><span>Aylıq</span><b>5 AZN</b></div><div class="kv"><span>İllik (15 AZN qənaət)</span><b>45 AZN</b></div></div><ul class="list"><li>Bütün təmirlərə ${p}% endirim</li><li>“Təcili” sifarişiniz ustalara növbədənkənar göstərilir</li><li>İldə bir dəfə texniki baxış</li></ul><p class="s">Plus və ilk sifariş endirimi toplanmır, böyüyü tətbiq olunur. Üzvlük telefon nömrənizə bağlanır.</p>${s.ready?'<form id="fpl" class="st" novalidate><div><label for="n">Adınız</label><input id="n" autocomplete="name"></div><div><label for="t">Telefon</label><input id="t" type="tel" autocomplete="tel" placeholder="050 123 45 67"></div><div><label for="y">Müddət</label><select id="y"><option value="1">İllik, 45 AZN</option><option value="">Aylıq, 5 AZN</option></select></div><p class="s">Müraciətdən sonra sizə zəng edib ödənişi razılaşdırırıq. Üzvlük ödənişdən sonra başlayır, öz-özünə yenilənmir. <a href="sertler.html">Şərtlər</a>, <a href="mexfilik.html">məxfilik</a>.</p><p class="err" role="alert"></p><button class="y">Üzv olmaq istəyirəm</button></form>':'<p><strong>Plus tezliklə açılacaq.</strong></p>'}<p><a href="index.html">Əsas səhifəyə qayıt</a></p></div>`;
+wire({},{async fpl(){await api('plusReq',{name:$('n').value,tel:$('t').value,year:!!$('y').value});$('fpl').outerHTML='<p><strong>Müraciətiniz qəbul olundu.</strong> Sizə zəng edəcəyik.</p>'}});
+</script></body></html>
