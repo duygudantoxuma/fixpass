@@ -35,10 +35,10 @@ header .btn{min-height:44px;padding:8px 16px}
 .top{background:#0a4fe0;color:#fff;padding:0 max(5vw,16px)}.top .in{display:flex;flex-wrap:wrap;gap:0 24px;align-items:center;justify-content:space-between}.top p{font-size:15px;padding:8px 0;max-width:none}.top a{margin-left:auto}.top a{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600;text-decoration:none}.top a span{text-decoration:underline;text-underline-offset:4px}.top a:hover span{color:var(--sun)}.top svg{width:18px;flex:none}
 @media(max-width:560px){.top .in{justify-content:center;text-align:center}.top a{margin:0}.top p{padding-bottom:0}}
 </style>
-<div class="top"><div class="in"><p id="pre">FixPass açılışa hazırlaşır, sifariş qəbulu tezliklə başlayır.</p><a href="panel.html#giris" data-panel>Ustasınız? <span>Usta panelinə keçin</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div>
+<div class="top"><div class="in"><a id="mine" href="#" hidden style="margin:0"><span>Sifarişimi izlə</span></a><p id="pre">FixPass açılışa hazırlaşır, sifariş qəbulu tezliklə başlayır.</p><a href="panel.html#giris" data-panel>Ustasınız? <span>Usta panelinə keçin</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div>
 <header><div class="in">
 <a class="logo" href="#ev" aria-label="FixPass, əsas səhifə"><img src="mark.png" alt="" width="88" height="48" style="width:auto"><img src="word.png" alt="FixPass" width="124" height="26" style="width:auto"></a>
-<nav aria-label="Əsas"><a href="#xidmetler">Xidmətlər</a><a href="#nece">Necə işləyir</a><a href="#plus">FixPass Plus</a><a href="#ustalar">Ustalar üçün</a><a href="#suallar">Suallar</a></nav>
+<nav aria-label="Əsas"><a href="#xidmetler">Xidmətlər</a><a href="#nece">Necə işləyir</a><a href="#plus">Endirimlər</a><a href="#ustalar">Ustalar üçün</a><a href="#suallar">Suallar</a></nav>
 <a class="btn" href="#sifaris">Usta çağır</a></div></header>
 <main>
 
@@ -135,12 +135,13 @@ dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:48
 .deals{margin-top:32px}.deals li{display:grid;grid-template-columns:136px minmax(0,1fr);gap:24px;align-items:center;padding:24px 0;border-top:1.5px solid var(--line)}.deals b{font:800 36px/1 Montserrat,sans-serif;color:var(--link);white-space:nowrap}.deals p{color:var(--soft)}
 .card{background:var(--sun);color:#061247;border-radius:24px;padding:32px;display:grid;gap:24px;position:relative}.card h3{font:italic 800 32px/1 Montserrat,sans-serif}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid #061247;border-radius:8px;overflow:hidden}.seg button{min-height:44px;border:0;background:transparent;color:#061247;font:600 15px Inter,sans-serif;cursor:pointer}.seg [aria-pressed=true]{background:#061247;color:#fff}.seg button:focus-visible{outline-color:#0a55ec;outline-offset:-5px}
+.ex div{display:flex;justify-content:space-between;gap:16px;padding:8px 0}.ex b{white-space:nowrap}.ex .t{border-block:2px solid #061247;margin:8px 0;padding:16px 0;align-items:baseline}.ex .t b{font:800 32px/1 Montserrat,sans-serif}
 .price{font:800 56px/1 Montserrat,sans-serif;letter-spacing:-.03em}.price small{font:500 16px Inter,sans-serif;letter-spacing:0}.card ul{display:grid;gap:8px}.card li{display:flex;gap:8px}.card svg{width:22px;flex:none}.card .btn{background:#061247;color:#fff}.card .btn:hover{background:#0d2478}
 @media(max-width:820px){#plus .in{grid-template-columns:minmax(0,1fr)}}@media(max-width:420px){.deals li{grid-template-columns:104px minmax(0,1fr);gap:16px}.deals b{font-size:28px}.card{padding:24px}}
 </style>
 <section class="band" id="plus"><div class="in"><div><h2>İlk sifarişdən qənaət edin</h2><ul class="deals">
-<li><b>15%</b><div><h3>İlk sifarişə endirim</h3><p>İstəsəniz, əvəzində pulsuz diaqnostika seçin.</p></div></li><li><b>5%</b><div><h3>Hər təmirdən keşbek</h3><p>Məbləği növbəti sifarişinizdən çıxırıq.</p></div></li><li><b>5 AZN</b><div><h3>Dostunuzu dəvət edin</h3><p>Həm sizə, həm dostunuza bonus verilir.</p></div></li></ul></div>
-<div class="card"><h3>FixPass Plus</h3><div class="seg" role="group" aria-label="Ödəniş müddəti"><button id="pm" aria-pressed="false">Aylıq</button><button id="py" aria-pressed="true">İllik</button></div><div><div class="price"><span id="pv">45</span> AZN <small id="pp">/ il</small></div><p id="pn" style="margin-top:8px">Aylıq ödənişlə müqayisədə ildə 15 AZN qənaət.</p></div><ul id="plist"></ul><a class="btn" href="#sifaris" id="plusBtn">Plus üçün yaz</a></div></div></section>
+<li id="d1"><b>15%</b><div><h3>İlk sifarişə endirim</h3><p>Yekun qiymətdən avtomatik çıxılır, kod yazmaq lazım deyil.</p></div></li><li id="d2"><b>5%</b><div><h3>Hər təmirdən keşbek</h3><p>Məbləği növbəti sifarişinizdən çıxırıq.</p></div></li></ul></div>
+<div class="card"><h3>50 AZN-lik iş</h3><div class="ex" id="ex"></div><p>Nümunə hesab. Endirimi FixPass ödəyir, ustanın payı azalmır.</p></div></div></section>
 
 <style>
 #ustalar{background:var(--navy);color:#fff}#ustalar .lead{color:#c8d6ff}#ustalar .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 64px}
@@ -154,7 +155,7 @@ input:not([type=range]),select,textarea{width:100%;min-height:48px;padding:8px 1
 </style>
 <section class="band" id="ustalar"><div class="in"><div><h2>Ustasınız? İlk üç ay komissiya sıfırdır</h2><p class="lead">Qeydiyyat pulsuzdur. Reklama pul xərcləmirsiniz: sifarişi ərazinizə görə biz yönləndiririk.</p>
 <div class="calc"><label for="job">Bir işin qiyməti <output id="jobv" for="job">40 AZN</output></label><input type="range" id="job" min="20" max="300" step="10" value="40"><div id="bars"></div></div>
-<p class="lead" style="margin-top:24px">Pro profil ayda 15 AZN: profil nişanı və axtarışda daha yuxarı yer.</p></div>
+</div>
 <form id="uform" novalidate><h3 class="w">Usta müraciəti</h3><div class="w"><label for="uad">Ad, soyad</label><input id="uad" name="name" autocomplete="name" required></div><div><label for="uis">İxtisas</label><select id="uis"></select></div><div><label for="uil">Təcrübə, il</label><input id="uil" type="number" min="0" max="60" inputmode="numeric" required></div><div class="w"><label for="uqeyd">Sertifikat və ya qeyd (istəyə bağlı)</label><textarea id="uqeyd"></textarea></div><p class="err w" id="uerr" role="alert"></p><a class="btn w" id="ugo" href="#" target="_blank" rel="noopener">WhatsApp-da müraciət et</a><p class="note w">Sonrakı addımlar: şəxsiyyət və təcrübənin yoxlanması, sınaq sifarişi.</p></form>
 <div class="pan"><div><h3>Artıq FixPass ustasısınız?</h3><p>Yeni çağırışlar, aktiv işlər, qazanc və reytinqiniz usta panelindədir. Çağırışı ilk qəbul edən usta götürür.</p><p class="pn">Panel hazırda nümunə rejimindədir.</p></div><a class="btn" href="panel.html#giris" data-panel>Usta panelinə keç</a></div></div></section>
 
@@ -166,7 +167,7 @@ input:not([type=range]),select,textarea{width:100%;min-height:48px;padding:8px 1
 </style>
 <section class="band" id="sifaris"><div class="in"><div><h2>Problemi yazın, qalanı bizdə</h2>
 <form id="oform" novalidate><div><label for="oxid">Xidmət</label><select id="oxid"></select></div><div><label for="oray">Rayon</label><select id="oray"></select></div><div class="w"><label for="oprob">Nə baş verib?</label><textarea id="oprob" required placeholder="Məsələn: krandan su damır, bağlamaq olmur"></textarea></div>
-<div class="w"><span class="lab" id="dl">Nə vaxt gəlsin?</span><div class="radio" role="group" aria-labelledby="dl" id="days"></div></div><div><label for="osaat">Saat aralığı</label><select id="osaat"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option></select></div><div><label for="oad">Adınız</label><input id="oad" autocomplete="given-name" required></div><div class="w" id="otelbox" hidden><label for="otel">Telefon</label><input id="otel" type="tel" autocomplete="tel" placeholder="050 123 45 67"></div><p class="err w" id="oerr" role="alert"></p></form></div>
+<div class="w"><span class="lab" id="dl">Nə vaxt gəlsin?</span><div class="radio" role="group" aria-labelledby="dl" id="days"></div></div><div><label for="osaat">Saat aralığı</label><select id="osaat"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option></select></div><div><label for="oad">Adınız</label><input id="oad" autocomplete="given-name" required></div><div class="w" id="otelbox" hidden><label for="otel">Telefon</label><input id="otel" type="tel" autocomplete="tel" placeholder="050 123 45 67"></div><div class="w" id="ofbox" hidden><label for="ofoto">Şəkil (istəyə bağlı)</label><input id="ofoto" type="file" accept="image/*"><img id="opic" alt="Seçdiyiniz şəkil" hidden style="max-height:200px;border-radius:8px;margin-top:8px"></div><p class="err w" id="oerr" role="alert"></p></form></div>
 <div class="prev"><h3 id="ptitle">Göndəriləcək mesaj</h3><pre id="omsg"></pre><a class="btn" id="ogo" href="#" target="_blank" rel="noopener">WhatsApp-da göndər</a><button class="btn" id="ocopy" type="button">Mesajı kopyala</button><p class="note" id="onote">Məlumatınız yalnız bu sifariş üçün istifadə olunur. Dəqiq ünvanı usta təyin olunandan sonra soruşuruq.</p></div></div></section>
 
 <style>
@@ -176,15 +177,14 @@ footer{background:var(--navy);color:#c8d6ff;padding:64px max(5vw,16px) 48px}foot
 </style>
 <section class="band" id="suallar"><div class="in"><h2>Sifarişdən əvvəl soruşulanlar</h2><div id="faq"></div></div></section>
 </main>
-<footer><div class="in"><a class="logo" href="#ev" aria-label="Yuxarı qayıt"><img src="mark.png" alt=""><img src="word.png" alt="FixPass"></a><nav aria-label="Alt menyu"><a href="#xidmetler">Xidmətlər</a><a href="#nece">Necə işləyir</a><a href="#plus">FixPass Plus</a><a href="#ustalar">Ustalar üçün</a><a href="#sifaris">Sifariş</a><a href="panel.html#giris" data-panel>Usta paneli</a><a href="elaqe.html">Əlaqə</a><a href="mexfilik.html">Məxfilik</a><a href="sertler.html">Şərtlər və zəmanət</a></nav><p>One tap. All fixed. Bakı, Azərbaycan</p></div></footer>
+<footer><div class="in"><a class="logo" href="#ev" aria-label="Yuxarı qayıt"><img src="mark.png" alt=""><img src="word.png" alt="FixPass"></a><nav aria-label="Alt menyu"><a href="#xidmetler">Xidmətlər</a><a href="#nece">Necə işləyir</a><a href="#plus">Endirimlər</a><a href="#ustalar">Ustalar üçün</a><a href="#sifaris">Sifariş</a><a href="panel.html#giris" data-panel>Usta paneli</a><a href="elaqe.html">Əlaqə</a><a href="mexfilik.html">Məxfilik</a><a href="sertler.html">Şərtlər və zəmanət</a></nav><p>One tap. All fixed. Bakı, Azərbaycan</p></div></footer>
 
 <script>
 {
 /* ===== AYARLAR: WhatsApp Business nömrənizi ölkə kodu ilə, + və boşluqsuz yazın. Məs: "994501234567" ===== */
 const WHATSAPP = "";
 
-/* ===== QİYMƏTLƏR: hər sətir ["iş", ən az, ən çox] AZN. Boşdursa, bölmə saytda görünmür. Məs: ["Kran dəyişmək",20,35] ===== */
-const PRICES = [];
+/* Qiymətlər və endirimlər admin panelindəki Ayarlar bölməsindən gəlir */
 
 const $=i=>document.getElementById(i);
 const S=[
@@ -197,13 +197,13 @@ const S=[
 const tick='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 7"/></svg>';
 $('chips').innerHTML=S.slice(0,5).map((s,i)=>`<button type="button" data-s="${i}">${s[0]}</button>`).join('');
 $('slist').innerHTML=S.map((s,i)=>`<li><h3>${s[0]}</h3><p>${s[2]}</p><a class="go" href="#sifaris" data-o="${i}" aria-label="${s[0]}: usta çağır">Usta çağır</a></li>`).join('');
-if(PRICES.length){$('pbox').hidden=false;$('prices').innerHTML=PRICES.map(([n,a,b])=>`<li style="grid-template-columns:minmax(0,1fr) auto"><h3>${n}</h3><b style="font:800 22px Montserrat,sans-serif;white-space:nowrap">${a}–${b} AZN</b></li>`).join('')}
+const E=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function prices(L){if(!L?.length)return;$('pbox').hidden=false;$('prices').innerHTML=L.map(([n,a,b])=>`<li style="grid-template-columns:minmax(0,1fr) auto"><h3>${E(n)}</h3><b style="font:800 22px Montserrat,sans-serif;white-space:nowrap">${+a}–${+b} AZN</b></li>`).join('')}
 $('steps').innerHTML=[["Problemi yazırsınız","Nə xarab olub, hansı rayondasınız, nə vaxt uyğundur."],["Biz usta seçirik","İşin növünə və ərazinizə görə. Təxmini qiyməti və gəliş vaxtını göndəririk."],["Usta baxır, qiymət dəqiqləşir","Yekun məbləği diaqnostikadan sonra, işdən əvvəl təsdiqləyirsiniz. Razılığınız olmadan əlavə ödəniş yoxdur."],["İş bitir, zəmanət başlayır","Ödəniş edir, rəy yazırsınız. Problem qayıtsa, bizə yazın."]].map(x=>`<li>${tick.replace('<svg','<svg style="color:var(--link)"')}<h3>${x[0]}</h3><p>${x[1]}</p></li>`).join('');
 $('checks').innerHTML=["Şəxsiyyət","İş təcrübəsi","İxtisas","Tövsiyələr","Sınaq sifarişi"].map(x=>`<li>${tick}${x}</li>`).join('');
-$('plist').innerHTML=["Bütün təmirlərə 10% endirim","Təcili hallarda növbədənkənar xidmət","İldə bir dəfə texniki baxış"].map(x=>`<li>${tick}<span>${x}</span></li>`).join('');
 $('faq').innerHTML=[["Təmir neçəyə başa gələcək?","Usta çağırışı qəbul edəndə təxmini qiyməti yazır. Yekun məbləğ usta problemi yoxlayandan sonra, iş başlamazdan əvvəl sizinlə razılaşdırılır."],["Usta sonradan qiyməti artıra bilər?","Sizin razılığınız olmadan xeyr. Təmir zamanı əlavə iş üzə çıxsa, usta dayanır və əvvəlcə sizdən təsdiq alır."],["Problem təkrarlansa nə edim?","30 gün ərzində sifarişin izləmə səhifəsindən şikayət göndərin, 24 saat ərzində cavab veririk. Nasazlıq ustanın işindən yaranıbsa, xidmət şərtlərinə uyğun olaraq ödənişsiz düzəldilir."],["Hansı ərazilərdə işləyirsiniz?","Bakıdan başlayırıq. Sonrakı mərhələdə Sumqayıt, Gəncə və Mingəçeviri planlaşdırırıq."],["Mobil tətbiq var?","Hələ yox, sifarişlər sayt üzərindən olacaq. Onlayn ödənişli tətbiq növbəti mərhələdədir."],["Evdə qaz iyi gəlir, usta çağırım?","Əvvəlcə qaz ventilini bağlayın, pəncərələri açın, işığa və elektrik açarlarına toxunmayın. Evdən çıxın və dərhal 104 qaz qəza xidmətinə zəng edin. Təmir üçün bizə təhlükə aradan qalxandan sonra yazın."]].map((q,i)=>`<details${i?'':' open'}><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('');
 const opts=a=>a.map(x=>`<option>${x}</option>`).join('');
-$('oxid').innerHTML=opts([...S.map(s=>s[0]),"FixPass Plus üzvlüyü","Başqa iş"]);$('uis').innerHTML=opts([...S.map(s=>s[0]),"Digər"]);
+$('oxid').innerHTML=opts([...S.map(s=>s[0]),"Başqa iş"]);$('uis').innerHTML=opts([...S.map(s=>s[0]),"Digər"]);
 $('oray').innerHTML=opts(["Binəqədi","Xətai","Xəzər","Qaradağ","Nərimanov","Nəsimi","Nizami","Pirallahı","Sabunçu","Səbail","Suraxanı","Yasamal"]);$('oray').value="Nəsimi";
 $('days').innerHTML=["Təcili","Bu gün","Sabah","Bu həftə"].map((d,i)=>`<label><input type="radio" name="day" id="day${i}" value="${d}"${i==1?' checked':''}><span>${d}</span></label>`).join('');
 
@@ -229,35 +229,39 @@ document.querySelectorAll('.room').forEach(r=>r.addEventListener('click',()=>pic
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(b.dataset.s)});
 $('slist').addEventListener('click',e=>{const a=e.target.closest('[data-o]');if(a){$('oxid').value=S[a.dataset.o][0];order()}});
 $('foundBtn').addEventListener('click',()=>{$('oxid').value=S[document.querySelector('.room.on').dataset.s][0];order()});
-$('plusBtn').addEventListener('click',()=>{$('oxid').value="FixPass Plus üzvlüyü";order()});
 for(const f of ['oform','uform'])$(f).addEventListener('submit',e=>e.preventDefault());
 for(const x of ['input','change']){$('oform').addEventListener(x,order);$('uform').addEventListener(x,master)}
 for(const f of ['oform','uform'])$(f).addEventListener('input',e=>{e.target.removeAttribute('aria-invalid');if(!$(f).querySelector('[aria-invalid=true]'))$(f==='oform'?'oerr':'uerr').textContent=''});
 $('ogo').addEventListener('click',e=>{order();if(!check(['oprob','oad'],'oerr',"Problemi və adınızı yazın, sonra göndərin."))e.preventDefault()});
 $('ugo').addEventListener('click',e=>{master();if(!check(['uad','uil'],'uerr',"Adınızı və təcrübənizi (il) yazın."))e.preventDefault()});
 $('ocopy').addEventListener('click',async()=>{let ok=1;try{await navigator.clipboard.writeText(order())}catch{ok=0;getSelection().selectAllChildren($('omsg'))}$('ocopy').textContent=ok?"Kopyalandı":"Mətn seçildi, kopyalayın";setTimeout(()=>$('ocopy').textContent="Mesajı kopyala",2500)});
-const plan=y=>{$('pm').setAttribute('aria-pressed',!y);$('py').setAttribute('aria-pressed',y);$('pv').textContent=y?45:5;$('pp').textContent=y?"/ il":"/ ay";$('pn').textContent=y?"Aylıq ödənişlə müqayisədə ildə 15 AZN qənaət.":"İllik ödəniş 45 AZN-dir, 15 AZN sərfəlidir."};
-$('pm').addEventListener('click',()=>plan(false));$('py').addEventListener('click',()=>plan(true));
 const azn=n=>(Number.isInteger(n)?n:n.toFixed(2).replace('.',','))+" AZN";
+function deals(f,c,cap){$('d1').hidden=!f;$('d2').hidden=!c;$('d1').querySelector('b').textContent=f+'%';$('d2').querySelector('b').textContent=c+'%';$('plus').hidden=!f&&!c;const d=Math.min(50*f/100,cap||1e9),p=50-d;$('ex').innerHTML=[['Usta qiyməti',azn(50)],f&&['İlk sifariş endirimi','−'+azn(d)],['Ödəyirsiniz',azn(p),1],c&&['Növbəti iş üçün keşbek',azn(Math.round(p*c)/100)]].filter(Boolean).map(([k,v,b])=>`<div${b?' class="t"':''}><span>${k}</span><b>${v}</b></div>`).join('')}
 function bars(){const p=+$('job').value;$('jobv').textContent=azn(p);$('bars').innerHTML=[["İlk 3 ay, komissiya 0%",1],["Yüksək reytinqli usta, 12%",.88],["Standart, 15%",.85]].map(([n,k])=>`<div class="bar"><div><span>${n}</span><b>${azn(Math.round(p*k*100)/100)}</b></div><div class="trk"><i style="width:${k*100}%"></i></div></div>`).join('')}
 $('job').addEventListener('input',bars);
-bars();master();pick(0);
+bars();deals(15,5,0);master();pick(0);
 
 /* ===== Onlayn rejim: baza qoşulub və admin qəbulu açıbsa, sifariş birbaşa sistemə gedir ===== */
 const call=async d=>{const r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
-call({action:'status'}).then(({ready,open})=>{
+try{const L=JSON.parse(localStorage.fpOrders||'[]');if(L[0]&&/^[\w-]{20,60}$/.test(L[0].t)){$('mine').href='izle.html#'+L[0].t;$('mine').hidden=false}}catch{}
+try{if(!sessionStorage.fpV){sessionStorage.fpV=1;call({action:'hit',k:'visit'}).catch(()=>{})}}catch{}
+$('oform').addEventListener('input',()=>{try{if(!sessionStorage.fpF){sessionStorage.fpF=1;call({action:'hit',k:'form'}).catch(()=>{})}}catch{}});
+/* Şəkil telefonda kiçildilir, GPS məlumatı silinir */
+let photo='';$('ofoto').addEventListener('change',async e=>{photo='';$('opic').hidden=true;const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);for(const q of[.75,.5,.3]){photo=c.toDataURL('image/jpeg',q);if(photo.length<6e5)break}$('opic').src=photo;$('opic').hidden=false}catch{$('oerr').textContent='Bu şəkil açılmadı. JPG və ya PNG seçin.';e.target.value=''}});
+call({action:'status'}).then(({ready,open,rules:d,prices:L})=>{
+  if(d)deals(d.first,d.cash,d.cap);prices(L);
   if(ready){
     document.querySelectorAll('[data-panel]').forEach(a=>a.href='usta.html');document.querySelector('.pan .pn').hidden=true;
     $('uform').innerHTML='<h3 class="w">Usta kimi qoşulun</h3><p class="w">Onlayn qeydiyyatdan keçin. Şəxsiyyət, təcrübə, ixtisas, tövsiyələr və sınaq sifarişi yoxlanandan sonra paneliniz açılır.</p><a class="btn w" href="usta.html#qeydiyyat">Qeydiyyatdan keç</a>';
   }
   if(!open)return;
-  $('pre').hidden=true;$('otelbox').hidden=false;$('ptitle').textContent='Sifarişiniz';$('ocopy').hidden=true;
+  $('pre').hidden=true;$('otelbox').hidden=$('ofbox').hidden=false;$('ptitle').textContent='Sifarişiniz';$('ocopy').hidden=true;
   $('onote').innerHTML='Nömrəniz yalnız işi götürən ustaya və FixPass-a görünür. <a href="mexfilik.html">Məxfilik</a>';
   const old=$('ogo'),b=document.createElement('button');b.className='btn';b.type='button';b.id='osend';b.style.cssText='margin:0;background:var(--sun);color:#061247;border:0';b.textContent='Usta çağır';old.replaceWith(b);
   b.addEventListener('click',async()=>{
     order();if(!check(['oprob','oad','otel'],'oerr',"Problemi, adınızı və telefonunuzu yazın."))return;
     const day=document.querySelector('[name=day]:checked').value;b.disabled=true;b.textContent='Göndərilir…';
-    try{const r=await call({action:'order',svc:$('oxid').selectedIndex,area:$('oray').selectedIndex,prob:$('oprob').value,name:$('oad').value,tel:$('otel').value,whn:day==='Təcili'?day:day+', '+$('osaat').value});location.href='izle.html#'+r.token}
+    try{const r=await call({action:'order',photo,svc:$('oxid').selectedIndex===6?7:$('oxid').selectedIndex,area:$('oray').selectedIndex,prob:$('oprob').value,name:$('oad').value,tel:$('otel').value,whn:day==='Təcili'?day:day+', '+$('osaat').value});location.href='izle.html#'+r.token}
     catch(e){$('oerr').textContent=e.message||'Göndərilmədi. Yenidən cəhd edin.';$('oerr').scrollIntoView({block:'center'});b.disabled=false;b.textContent='Usta çağır'}
   });
 }).catch(()=>{});

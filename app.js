@@ -3,7 +3,7 @@ export const $=i=>document.getElementById(i);
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export const SVC=["Santexnika","Elektrik","Kombi və istilik","Kondisioner","Məişət texnikası","Qaz xətti və quraşdırma","FixPass Plus üzvlüyü","Başqa iş"];
 export const AREA=["Binəqədi","Xətai","Xəzər","Qaradağ","Nərimanov","Nəsimi","Nizami","Pirallahı","Sabunçu","Səbail","Suraxanı","Yasamal"];
-export const ST={nomre:["Nömrə təsdiqi gözlənir","a"],yeni:["Usta axtarılır","a"],admin:["Admin təyin etməlidir","a"],qebul:["Usta təyin olunub",""],qiymet:["Qiymət təsdiqi gözlənir","a"],isde:["İş gedir","g"],bitdi:["Tamamlanıb","x"],legv:["Ləğv edilib","x"]};
+export const ST={nomre:["Nömrə təsdiqi gözlənir","a"],yeni:["Usta axtarılır","a"],admin:["Admin təyin etməlidir","a"],qebul:["Usta təyin olunub",""],qiymet:["Qiymət təsdiqi gözlənir","a"],isde:["İş gedir","g"],elave:["Əlavə iş təsdiqi gözlənir","a"],bitdi:["Tamamlanıb","x"],legv:["Ləğv edilib","x"]};
 export const tag=o=>`<span class="tag ${ST[o.status][1]}">${ST[o.status][0]}</span>`;
 export const r2=n=>Math.round(n*100)/100;
 export const azn=n=>{n=r2(n);return(Number.isInteger(n)?n:n.toFixed(2).replace('.',','))+' AZN'};
@@ -28,6 +28,10 @@ export const clear=(...ids)=>ids.forEach(i=>{delete draft[i];if($(i))$(i).value=
 export const chips=(all,sel,a)=>`<div class="ch">${all.map((s,i)=>`<button type="button" aria-pressed="${sel.includes(i)}" data-a="${a}" data-v="${i}">${s}</button>`).join('')}</div>`;
 export const tabs=(a,cur)=>`<div class="sub" role="tablist">${a.map(([id,n,c])=>`<button role="tab" aria-selected="${id===cur}" data-a="tab" data-v="${id}">${n}${c?` <span class="n">${c}</span>`:''}</button>`).join('')}</div>`;
 export const tgBox=(link,title,text)=>link?`<div class="side"><div><h3>${title}</h3><p class="s">${text}</p></div><div><a class="btn b tgb" href="${esc(link)}" target="_blank" rel="noopener">Telegram-da aç</a></div></div>`:'';
+export const pay=o=>r2(o.price-(o.disc||0)-(o.used||0));
+export const rows=a=>a.filter(x=>x[1]).map(([k,v])=>`<div class="kv"><span class="s">${k}</span><b>${v}</b></div>`).join('');
+/* Şəkil yalnız istənəndə yüklənir */
+export async function showPhoto(b,args){const d=(await api('photo',args)).data,i=new Image();i.src=d;i.alt='Problemin şəkli';i.className='ph';b.replaceWith(i)}
 /* Düymələr: [data-a] -> acts; server xətası ekranda göstərilir */
 export function wire(acts,submit){
   $('app').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;b.disabled=true;try{await acts[b.dataset.a](b.dataset.v,b)}catch(x){if(x.code===401&&acts.out401)acts.out401();toast(x.message)}b.disabled=false});

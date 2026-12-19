@@ -34,13 +34,27 @@ const SCHEMA2 = [
   `create table if not exists messages(id serial primary key, name text not null, contact text not null, text text not null, done boolean not null default false, created timestamptz not null default now())`,
   `insert into settings(key,value) values('schema2','1') on conflict do nothing`,
 ];
+const SCHEMA3 = [
+  ...['nprice float8', 'nnote text', 'warr text', 'disc float8 not null default 0', 'used float8 not null default 0', 'cb float8 not null default 0'].map(c => `alter table orders add column if not exists ${c}`),
+  `create table if not exists photos(order_id int primary key references orders(id) on delete cascade, data text not null)`,
+  `create table if not exists payments(id serial primary key, usta_id int not null references ustas(id), amount float8 not null, by_name text not null, created timestamptz not null default now())`,
+  `create table if not exists admins(id serial primary key, name text not null, login text unique not null, pass text not null, active boolean not null default true)`,
+  `create table if not exists visits(day date not null, k text not null, n int not null default 0, primary key(day,k))`,
+  `insert into settings(key,value) values('schema3','1') on conflict do nothing`,
+];
 let secret;
+/* Eyni anda iki server bazanı yeniləsə, toqquşan gözləyib təkrar edir */
+let starting;
 async function init() {
   if (secret) return;
+  return starting ||= (async () => { for (let i = 0; ; i++) try { return await setup(); } catch (e) { if (i >= 5) throw e; await new Promise(r => setTimeout(r, 150 + Math.random() * 400)); } })().finally(() => { starting = null; });
+}
+async function setup() {
   const t = await q(`select to_regclass('settings') is not null as ok`);
   const done = t[0].ok && (await q(`select 1 as x from settings where key='schema'`)).length;
   if (!done) for (const s of SCHEMA) await q(s);
   if (!(await q(`select 1 as x from settings where key='schema2'`)).length) for (const s of SCHEMA2) await q(s);
+  if (!(await q(`select 1 as x from settings where key='schema3'`)).length) for (const s of SCHEMA3) await q(s);
   await q(`insert into settings(key,value) values('secret',$1) on conflict do nothing`, [randomBytes(32).toString('hex')]);
   secret = (await q(`select value from settings where key='secret'`))[0].value;
 }
@@ -81,7 +95,13 @@ async function asUsta(req, active = true) {
 }
 // Parol uyğun deyilsə, giriş tam bağlıdır; səbəb admin səhifəsində yazılır
 function needAdmin() { if (!adminOk) throw new Bad(ADMIN ? 'ADMIN_PASSWORD 6 simvoldan qısadır. Vercel-də daha uzun parol yazın və saytı yenidən deploy edin.' : 'ADMIN_PASSWORD bu saytda tapılmadı. Vercel-də Production üçün əlavə edin və yenidən deploy edin.', 503); }
-function asAdmin(req) { needAdmin(); const s = read(req, 'admin'); if (!s || !same(s.sig, sign(s.body, ADMIN))) throw new Bad('Daxil olun.', 401); }
+/* Sahib ADMIN_PASSWORD ilə, komanda öz hesabı ilə girir. Kim nə edibsə, tarixçədə adı yazılır */
+async function asAdmin(req, owner) {
+  needAdmin(); const s = read(req, 'admin'); if (!s) throw new Bad('Daxil olun.', 401);
+  if (s.id === 0) { if (!same(s.sig, sign(s.body, ADMIN))) throw new Bad('Daxil olun.', 401); return { id: 0, name: 'Admin' }; }
+  const a = (await q(`select id,name,pass from admins where id=$1 and active`, [s.id]))[0]; if (!a || !same(s.sig, sign(s.body, a.pass))) throw new Bad('Daxil olun.', 401);
+  if (owner) throw new Bad('Bunu yalnız əsas admin edə bilər.', 403); return { id: a.id, name: 'Admin ' + a.name };
+}
 
 /* ---------- Telegram: bildiriş və nömrə təsdiqi ---------- */
 const SVC = ['Santexnika', 'Elektrik', 'Kombi və istilik', 'Kondisioner', 'Məişət texnikası', 'Qaz xətti və quraşdırma', 'FixPass Plus üzvlüyü', 'Başqa iş'];
@@ -146,7 +166,8 @@ export async function tg(req, res) {
     }
     const text = String(m.text || ''), code = (text.match(/^\/start\s+([\w-]{1,64})$/) || [])[1];
     if (text === '/stop') { for (const t of ['ustas', 'orders']) await q(`update ${t} set chat=null where chat=$1`, [chat]); for (const t of ['chats', 'adminchats']) await q(`delete from ${t} where chat=$1`, [chat]); await reply('Bildirişlər dayandırıldı, Telegram məlumatınız silindi.'); return end(200); }
-    if (!code) { await reply('Salam! Bu bot FixPass bildirişləri üçündür. Qoşulmaq üçün saytdakı Telegram düyməsindən keçin. Dayandırmaq üçün /stop yazın.'); return end(200); }
+    if (text === '/sifaris') { const os = row?.tel ? await q(`select id,token,svc from orders where tel=$1 order by id desc limit 5`, [row.tel]) : [], base = await getS('base'); await reply(os.length ? 'Sifarişləriniz:\n' + os.map(o => `#${o.id} ${SVC[o.svc]}: ${base}/izle.html#${o.token}`).join('\n') : 'Bu nömrə ilə sifariş tapılmadı. Nömrəniz hələ təsdiqlənməyibsə, sifariş səhifəsindəki Telegram düyməsindən keçin.'); return end(200); }
+    if (!code) { await reply('Salam! Sifarişlərinizin linki üçün /sifaris yazın. Bu bot FixPass bildirişləri üçündür. Qoşulmaq üçün saytdakı Telegram düyməsindən keçin. Dayandırmaq üçün /stop yazın.'); return end(200); }
     if (code[0] === 'a') {
       const e = Number(code.slice(1).split('-')[0]), okA = adminOk && e * 1000 > Date.now() && same(code, `a${e}-${sign('tga.' + e, ADMIN).slice(0, 24)}`);
       if (okA) await q(`insert into adminchats(chat) values($1) on conflict do nothing`, [chat]);
@@ -171,10 +192,22 @@ async function dispatch(id, first) {
 }
 /* 12 aydan köhnə müştəri məlumatı avtomatik silinir (məxfilik səhifəsində yazılıb) */
 async function tidy() {
+  await q(`delete from photos where order_id in (select id from orders where created < now() - interval '12 months')`);
   await q(`update orders set name='Silinib', tel='', chat=null, prob='Silinib', comp=case when comp is null then null else 'Silinib' end where tel<>'' and created < now() - interval '12 months'`);
   await q(`delete from messages where created < now() - interval '12 months'`);
 }
 const RATING = `(select round(avg(star),1)::float8 from orders r where r.usta=u.id and r.star is not null)`;
+const r2 = n => Math.round(n * 100) / 100;
+async function rules() { let r = {}; try { r = JSON.parse(await getS('rules') || '{}'); } catch {} return { first: 15, cash: 5, cap: 0, ...r }; }
+/* İlk sifariş endirimi və keşbek. Ustanın payı dəyişmir, endirim FixPass-ın hesabınadır */
+async function quote(id, price) {
+  const o = (await q(`select tel from orders where id=$1`, [id]))[0], r = await rules(); if (!o?.tel) return { disc: 0, used: 0 };
+  const w = (await q(`select count(*) filter (where status='bitdi' or disc>0)::int as n, (coalesce(sum(cb) filter (where status='bitdi'),0) - coalesce(sum(used),0))::float8 as bal from orders where tel=$1 and id<>$2 and status<>'legv'`, [o.tel, id]))[0];
+  let disc = w.n ? 0 : r2(price * r.first / 100); if (r.cap > 0) disc = Math.min(disc, r.cap);
+  return { disc, used: r2(Math.max(0, Math.min(w.bal, price - disc))) };
+}
+const setPrice = async (id, p, st) => { const d = await quote(id, p); await q(`update orders set price=$2, disc=$3, used=$4, status=$5, nprice=null, nnote=null where id=$1`, [id, p, d.disc, d.used, st]); return r2(p - d.disc - d.used); };
+const DEBT = `(select coalesce(sum(price*rate-disc-used),0)::float8 from orders d where d.usta=u.id and d.status='bitdi' and d.area<>99) - (select coalesce(sum(amount),0)::float8 from payments y where y.usta_id=u.id)`;
 /* Şərtli dəyişiklik: status uyğun deyilsə, heç nə dəyişmir */
 async function move(text, params, msg) { const r = await q(text, params); if (!r.length) throw new Bad(msg || 'Sifarişin vəziyyəti dəyişib. Səhifəni yeniləyin.', 409); return r[0]; }
 const tok = v => str(v, 20, 60, 'Link düzgün deyil.');
@@ -184,23 +217,35 @@ const ustaView = u => ({ id: u.id, name: u.name, tel: u.tel, skills: u.skills, a
 /* ---------- əməliyyatlar ---------- */
 const A = {
   async status() { const o = await q(`select value from settings where key='open'`); let info = {}; try { info = JSON.parse(await getS('info') || '{}'); } catch {}
-    return { ready: strong, test: adminOk && !strong, open: strong && o[0]?.value === '1', info, legal: await getS('legal') === '1' }; },
+    return { ready: strong, test: adminOk && !strong, open: strong && o[0]?.value === '1', info, legal: await getS('legal') === '1', rules: await rules(), prices: JSON.parse(await getS('prices') || '[]') }; },
 
   async order(b, { ip, test, self }) {
     if (!test && !(await A.status()).open) throw new Bad('Sifariş qəbulu hələ açılmayıb.', 403);
     const svc = int(b.svc, 0, 7, 'Xidməti seçin.'), area = self ? TESTAREA : int(b.area, 0, 11, 'Rayonu seçin.'), prob = str(b.prob, 3, 1000, 'Problemi yazın.'), whn = str(b.whn, 2, 60, 'Vaxtı seçin.'), name = str(b.name, 2, 60, 'Adınızı yazın.'), tel = phone(b.tel);
     if (!test) { await limit('order:' + ip, 5, 60); await limit('ordertel:' + tel, 5, 60); await hit('order:' + ip); await hit('ordertel:' + tel); }
+    let photo = ''; if (b.photo) { photo = String(b.photo); const m = photo.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/); if (!m || photo.length > 600000 || !m[1].startsWith('/9j/')) throw new Bad('Şəkil uyğun deyil. Başqa şəkil seçin.'); }
     const token = randomBytes(18).toString('base64url');
     const { id } = (await q(`insert into orders(token,svc,area,prob,whn,name,tel,status) values($1,$2,$3,$4,$5,$6,$7,$8) returning id`, [token, svc, area, prob, whn, name, tel, test ? 'yeni' : 'nomre']))[0];
-    await log(id, 'Sifariş yaradıldı');
+    if (photo) await q(`insert into photos(order_id,data) values($1,$2)`, [id, photo]); await log(id, 'Sifariş yaradıldı');
     if (test) await dispatch(id, true); else await tell(id, 'admin', (o, h) => `Yeni sifariş ${h}. Nömrə hələ təsdiqlənməyib, zəng edib yoxlayın.`);
     return { token, id };
   },
   async track(b) {
     await expire();
-    const o = (await q(`select o.id,o.svc,o.area,o.prob,o.whn,o.status,o.est,o.price,o.star,o.comp,o.comp_done,o.chat is not null as tg,${ms('o.created')} as created,${ms('o.finished')} as finished,u.name as usta,u.exp,${RATING} as rating from orders o left join ustas u on u.id=o.usta where o.token=$1`, [tok(b.token)]))[0];
+    const o = (await q(`select o.id,o.svc,o.area,o.prob,o.whn,o.status,o.est,o.price,o.star,o.comp,o.comp_done,o.chat is not null as tg,o.disc,o.used,o.cb,o.nprice,o.nnote,o.warr,exists(select 1 from photos p where p.order_id=o.id) as photo,${ms('o.created')} as created,${ms('o.finished')} as finished,u.name as usta,u.exp,${RATING} as rating from orders o left join ustas u on u.id=o.usta where o.token=$1`, [tok(b.token)]))[0];
     if (!o) throw new Bad('Sifariş tapılmadı.', 404); return { order: o, link: o.tg ? '' : await tgLink('o' + b.token.trim()) };
   },
+  async photo(b, { req }) {
+    let id; if (b.token) id = (await q(`select id from orders where token=$1`, [tok(b.token)]))[0]?.id;
+    else if (b.admin) { await asAdmin(req); id = ID(b.id); }
+    else { const u = await asUsta(req); id = (await q(`select o.id from orders o, ustas u where o.id=$1 and u.id=$2 and ((o.status='yeni' and ${FIT}) or o.usta=u.id)`, [ID(b.id), u.id]))[0]?.id; }
+    const p = id && (await q(`select data from photos where order_id=$1`, [id]))[0]; if (!p) throw new Bad('Şəkil tapılmadı.', 404); return { data: p.data };
+  },
+  async extraYes(b) { const o = await move(`select id,nprice from orders where token=$1 and status='elave'`, [tok(b.token)]); const pay = await setPrice(o.id, o.nprice, 'isde'); await log(o.id, `Müştəri əlavə işi təsdiqlədi: ${azn(o.nprice)}`); await tell(o.id, 'usta', (_, h) => `${h}: müştəri əlavə işi təsdiqlədi. Müştəridən alacağınız məbləğ ${azn(pay)}.`); },
+  async extraNo(b) { const o = await move(`update orders set status='isde', nprice=null, nnote=null where token=$1 and status='elave' returning id`, [tok(b.token)]); await log(o.id, 'Müştəri əlavə işdən imtina etdi'); await tell(o.id, 'usta', (_, h) => `${h}: müştəri əlavə işə razı olmadı. Yalnız əvvəl razılaşdırılan işi görün.`); },
+  async warrOk(b) { const o = await move(`update orders set comp_done=true, warr='bitdi' where token=$1 and warr='duzeldi' and not comp_done returning id`, [tok(b.token)]); await log(o.id, 'Müştəri zəmanət təmirini təsdiqlədi'); },
+  async warrBad(b) { const o = await move(`update orders set warr=null where token=$1 and warr='duzeldi' and not comp_done returning id`, [tok(b.token)]); await log(o.id, 'Müştəri: problem qalır'); await tell(o.id, 'admin', (_, h) => `${h}: zəmanət təmirindən sonra da problem qalıb.`); },
+  async hit(b, { ip }) { const k = b.k === 'form' ? 'form' : 'visit'; await limit('v:' + k + ip, 20, 1440); await hit('v:' + k + ip); await q(`insert into visits(day,k,n) values(current_date,$1,1) on conflict(day,k) do update set n=visits.n+1`, [k]); },
   async yes(b) { const o = await move(`update orders set status='isde' where token=$1 and status='qiymet' returning id,price`, [tok(b.token)]); await log(o.id, `Müştəri ${azn(o.price)} qiyməti təsdiqlədi`); await tell(o.id, 'usta', (x, h) => `${h}: müştəri ${azn(x.price)} qiyməti təsdiqlədi. İşə başlaya bilərsiniz.`); },
   async no(b) { const o = await move(`update orders set status='legv' where token=$1 and status='qiymet' returning id`, [tok(b.token)]); await log(o.id, 'Müştəri qiymətlə razılaşmadı'); await tell(o.id, 'usta', (_, h) => `${h}: müştəri qiymətlə razılaşmadı, sifariş bağlandı.`); },
   async cancel(b) { const o = await move(`update orders set status='legv' where token=$1 and status in('nomre','yeni','admin','qebul') returning id`, [tok(b.token)]); await log(o.id, 'Müştəri sifarişi ləğv etdi'); await tell(o.id, 'usta', (_, h) => `${h}: müştəri sifarişi ləğv etdi.`); },
@@ -229,10 +274,10 @@ const A = {
   async me(b, { req }) {
     const u = await asUsta(req, false); const link = u.chat ? '' : await tgLink(ucode(u)); if (u.status !== 'active') return { me: ustaView(u), link };
     await expire();
-    const calls = await q(`select o.id,o.svc,o.area,o.prob,o.whn,${ms('o.created')} as created from orders o, ustas u where u.id=$1 and o.status='yeni' and ${FIT} order by o.created`, [u.id]);
-    const jobs = await q(`select o.id,o.svc,o.area,o.prob,o.whn,o.name,o.tel,o.status,o.est,o.price from orders o where o.usta=$1 and o.status in('qebul','qiymet','isde') order by o.created`, [u.id]);
+    const calls = await q(`select o.id,o.svc,o.area,o.prob,o.whn,${ms('o.created')} as created,exists(select 1 from photos p where p.order_id=o.id) as photo from orders o, ustas u where u.id=$1 and o.status='yeni' and ${FIT} order by o.created`, [u.id]);
+    const jobs = await q(`select o.id,o.svc,o.area,o.prob,o.whn,o.name,o.tel,o.status,o.est,o.price,o.disc,o.used,o.nprice,o.nnote,o.comp,o.warr,exists(select 1 from photos p where p.order_id=o.id) as photo from orders o where o.usta=$1 and (o.status in('qebul','qiymet','isde','elave') or (o.warr='gedir' and not o.comp_done)) order by o.created`, [u.id]);
     const done = await q(`select o.id,o.svc,o.price,o.rate,o.star,${ms('o.finished')} as finished from orders o where o.usta=$1 and o.status='bitdi' order by o.finished desc limit 200`, [u.id]);
-    return { me: ustaView(u), link, calls, jobs, done, now: Date.now() };
+    return { me: ustaView(u), link, calls, jobs, done, debt: r2((await q(`select (${DEBT})::float8 as d from ustas u where u.id=$1`, [u.id]))[0].d), now: Date.now() };
   },
   async take(b, { req }) {
     const u = await asUsta(req), est = money(b.est), id = ID(b.id);
@@ -240,12 +285,24 @@ const A = {
     await log(id, `${u.name} qəbul etdi, təxmini ${azn(est)}`); await tell(id, 'musteri', (o, h) => `${h}: ustanız ${o.uname}. Təxmini qiymət ${azn(est)}. Usta sizə zəng edəcək.`);
   },
   async pass(b, { req }) { const u = await asUsta(req), id = ID(b.id); if ((await q(`insert into passes(order_id,usta_id) select id,$2::int from orders where id=$1 and status='yeni' on conflict do nothing returning order_id`, [id, u.id])).length) { await log(id, `${u.name} imtina etdi`); await dispatch(id); } },
-  async price(b, { req }) { const u = await asUsta(req), p = money(b.price), id = ID(b.id); await move(`update orders set status='qiymet', price=$3 where id=$1 and usta=$2 and status in('qebul','qiymet') returning id`, [id, u.id, p]); await log(id, `Usta yekun qiymət göndərdi: ${azn(p)}`); await tell(id, 'musteri', (_, h) => `${h}: yekun qiymət ${azn(p)}. Təsdiqləməsəniz, iş başlamayacaq.`); },
-  async finish(b, { req }) { const u = await asUsta(req), id = ID(b.id); await move(`update orders set status='bitdi', finished=now(), rate=$3 where id=$1 and usta=$2 and status='isde' returning id`, [id, u.id, u.eff]); await log(id, 'İş tamamlandı, 30 günlük zəmanət başladı'); await tell(id, 'musteri', (_, h) => `${h}: iş tamamlandı. 30 gün zəmanət var. Ustanı qiymətləndirin.`); },
+  async price(b, { req }) { const u = await asUsta(req), p = money(b.price), id = ID(b.id); await move(`select id from orders where id=$1 and usta=$2 and status in('qebul','qiymet')`, [id, u.id]); const pay = await setPrice(id, p, 'qiymet'); await log(id, `Usta yekun qiymət göndərdi: ${azn(p)}`); await tell(id, 'musteri', (_, h) => `${h}: yekun qiymət ${azn(p)}${pay < p ? `, endirimlə ödəyəcəyiniz ${azn(pay)}` : ''}. Təsdiqləməsəniz, iş başlamayacaq.`); },
+  async finish(b, { req }) { const u = await asUsta(req), id = ID(b.id); await move(`update orders set status='bitdi', finished=now(), rate=$3, cb=round(((price-disc-used)*$4::float8/100)::numeric,2)::float8 where id=$1 and usta=$2 and status='isde' returning id`, [id, u.id, u.eff, (await rules()).cash]); await log(id, 'İş tamamlandı, 30 günlük zəmanət başladı'); await tell(id, 'musteri', (_, h) => `${h}: iş tamamlandı. 30 gün zəmanət var. Ustanı qiymətləndirin.`); },
+  async release(b, { req }) {
+    const u = await asUsta(req), id = ID(b.id), why = str(b.why, 3, 200, 'Səbəbi yazın.');
+    await move(`update orders set status='yeni', usta=null, est=null, price=null, disc=0, used=0, created=now() where id=$1 and usta=$2 and status in('qebul','qiymet') returning id`, [id, u.id]);
+    await q(`insert into passes(order_id,usta_id) values($1,$2) on conflict do nothing`, [id, u.id]); await log(id, `${u.name} işi qaytardı: ${why}`);
+    await tell(id, 'musteri', (_, h) => `${h}: ustanız gələ bilmir, yeni usta axtarırıq.`); await tell(id, 'admin', (_, h) => `${h}: ${u.name} işi qaytardı. Səbəb: ${why}`); await dispatch(id, true);
+  },
+  async extra(b, { req }) {
+    const u = await asUsta(req), id = ID(b.id), p = money(b.price), note = str(b.note, 3, 300, 'Əlavə işi yazın.');
+    await move(`update orders set status='elave', nprice=$3, nnote=$4 where id=$1 and usta=$2 and status='isde' and price<$3 returning id`, [id, u.id, p, note], 'Yeni ümumi qiymət əvvəlkindən çox olmalıdır.');
+    await log(id, `Usta əlavə iş təklif etdi: ${note}, ümumi ${azn(p)}`); await tell(id, 'musteri', (_, h) => `${h}: usta əlavə iş tapdı: ${note}. Yeni ümumi qiymət ${azn(p)}. Təsdiqləyin və ya imtina edin.`);
+  },
+  async warrDone(b, { req }) { const u = await asUsta(req), id = ID(b.id); await move(`update orders set warr='duzeldi' where id=$1 and usta=$2 and warr='gedir' and not comp_done returning id`, [id, u.id]); await log(id, 'Usta zəmanət təmirini bitirdi'); await tell(id, 'musteri', (_, h) => `${h}: usta zəmanət təmirini bitirdi. Problem həll olubsa, təsdiqləyin.`); },
   async profile(b, { req }) { const u = await asUsta(req); await q(`update ustas set skills=$2::jsonb, areas=$3::jsonb, online=$4::boolean where id=$1`, [u.id, list(b.skills, 6, 'Ən azı bir ixtisas qalmalıdır.'), list(b.areas, 12, 'Ən azı bir rayon qalmalıdır.'), String(!!b.online)]); },
   async deleteMe(b, { req, res }) {
     const u = await asUsta(req, false);
-    if ((await q(`select 1 as x from orders where usta=$1 and status in('qebul','qiymet','isde') limit 1`, [u.id])).length) throw new Bad('Əvvəlcə aktiv işləri bitirin.', 409);
+    if ((await q(`select 1 as x from orders where usta=$1 and (status in('qebul','qiymet','isde','elave') or (warr='gedir' and not comp_done)) limit 1`, [u.id])).length) throw new Bad('Əvvəlcə aktiv işləri bitirin.', 409);
     await q(`update ustas set name='Silinmiş usta', tel=null, pass=null, chat=null, status='deleted', online=false where id=$1`, [u.id]);
     await q(`update log set text=replace(text,$1,'Usta') where text like '%'||$1||'%'`, [u.name]); res.setHeader('Set-Cookie', clear('usta'));
   },
@@ -253,30 +310,62 @@ const A = {
   async adminLogin(b, { ip, res }) {
     needAdmin();
     await limit('ad:' + ip, 8, 15); await limit('ad:all', 40, 15);
+    const lg = String(b.login || '').trim().toLowerCase().slice(0, 40);
+    if (lg) {
+      const a = (await q(`select id,pass from admins where login=$1 and active`, [lg]))[0];
+      if (!verify(String(b.pass || '').slice(0, 100).trim(), a?.pass) || !a) { await hit('ad:' + ip); await hit('ad:all'); throw new Bad('Giriş adı və ya parol səhvdir.', 401); }
+      res.setHeader('Set-Cookie', cookie('admin', a.id, a.pass, 7)); return;
+    }
     if (!same(String(b.pass || ''), ADMIN)) { await hit('ad:' + ip); await hit('ad:all'); throw new Bad('Parol səhvdir.', 401); }
     res.setHeader('Set-Cookie', cookie('admin', 0, ADMIN, 7));
   },
   async admin(b, { req }) {
-    asAdmin(req); await setupBot(req.headers['x-forwarded-host'] || req.headers.host); await expire(); await tidy();
-    const orders = await q(`select o.id,o.svc,o.area,o.prob,o.whn,o.name,o.tel,o.tel_ok,o.status,o.usta,o.est,o.price,o.rate,o.star,o.comp,o.comp_done,${ms('o.comp_at')} as comp_at,${ms('o.created')} as created,${ms('o.finished')} as finished,(select coalesce(jsonb_agg(jsonb_build_array(${ms('l.at')},l.text) order by l.id),'[]') from log l where l.order_id=o.id) as log from orders o where o.area<>99 order by o.id desc limit 200`);
-    const ustas = await q(`select u.id,u.name,u.tel,u.skills,u.areas,u.exp,u.status,u.online,u.checks,u.tel_ok,u.chat is not null as tg,u.rate,${RATE} as eff,${RATING} as rating,${ms('u.created')} as created from ustas u where status<>'deleted' order by (status='pending') desc, id desc`);
-    const t = (await q(`select coalesce(sum(price),0)::float8 as sum, coalesce(sum(price*rate),0)::float8 as fee from orders where status='bitdi' and area<>99`))[0], st = await A.status();
+    const adm = await asAdmin(req); await setupBot(req.headers['x-forwarded-host'] || req.headers.host); await expire(); await tidy();
+    const find = String(b.find || '').trim().slice(0, 60), max = Math.min(2000, Math.max(50, Number(b.max) || 100)), dg = find.replace(/\D/g, '').replace(/^0/, '');
+    const orders = await q(`select o.id,o.disc,o.used,o.cb,o.nprice,o.nnote,o.warr,exists(select 1 from photos p where p.order_id=o.id) as photo,o.svc,o.area,o.prob,o.whn,o.name,o.tel,o.tel_ok,o.status,o.usta,o.est,o.price,o.rate,o.star,o.comp,o.comp_done,${ms('o.comp_at')} as comp_at,${ms('o.created')} as created,${ms('o.finished')} as finished,(select coalesce(jsonb_agg(jsonb_build_array(${ms('l.at')},l.text) order by l.id),'[]') from log l where l.order_id=o.id) as log from orders o where o.area<>99 and ($1='' or o.id::text=$2 or o.name ilike '%'||$1||'%' or o.prob ilike '%'||$1||'%' or (length($3)>=4 and o.tel like '%'||$3||'%')) order by o.id desc limit $4::int`, [find, find.replace('#', ''), dg, max]);
+    const cnt = (await q(`select count(*) filter (where status not in('bitdi','legv'))::int as act, count(*) filter (where status in('admin','nomre'))::int as need, count(*)::int as total from orders where area<>99`))[0];
+    const team = adm.id ? [] : await q(`select id,name,login,active from admins order by id`);
+    const ustas = await q(`select u.id,u.name,u.tel,u.skills,u.areas,u.exp,u.status,u.online,u.checks,u.tel_ok,u.chat is not null as tg,u.rate,${RATE} as eff,${RATING} as rating,(${DEBT})::float8 as debt,${ms('u.created')} as created from ustas u where status<>'deleted' order by (status='pending') desc, id desc`);
+    const t = (await q(`select coalesce(sum(price),0)::float8 as sum, coalesce(sum(price*rate),0)::float8 as fee, coalesce(sum(disc+used),0)::float8 as disc from orders where status='bitdi' and area<>99`))[0], st = await A.status();
     const messages = await q(`select id,name,contact,text,done,${ms('created')} as created from messages order by done, id desc limit 200`);
-    return { orders, ustas, messages, total: t, open: st.open, info: st.info, legal: st.legal, test: !strong, bot: BOT ? await getS('bot') || 'xeta' : '', botLink: await tgLink(acode()), admins: (await q(`select count(*)::int as n from adminchats`))[0].n, now: Date.now() };
+    return { orders, ustas, messages, cnt, team, owner: !adm.id, rules: st.rules, prices: st.prices, total: t, open: st.open, info: st.info, legal: st.legal, test: !strong, bot: BOT ? await getS('bot') || 'xeta' : '', botLink: await tgLink(acode()), admins: (await q(`select count(*)::int as n from adminchats`))[0].n, now: Date.now() };
   },
-  async testOrder(b, { req, ip }) { asAdmin(req); return A.order({ ...b, name: 'Sınaq müştəri', tel: '0500000000', whn: 'Bu gün' }, { ip, test: true }); },
-  async setOpen(b, { req }) { asAdmin(req); if (b.open && !strong) throw new Bad('Sayt sınaq rejimindədir. Sifarişləri hamıya açmaq üçün əvvəlcə admin parolunu ən azı 12 simvol edin.', 409); if (b.open && !(await q(`select 1 as x from ustas where status='active' limit 1`)).length) throw new Bad('Əvvəlcə ən azı bir ustanı yoxlayıb təsdiqləyin.', 409); if (b.open) { const i = (await A.status()).info; if (!i.email && !i.phone) throw new Bad('Əvvəlcə Ayarlar bölməsində əlaqə telefonu və ya e-poçt yazın.', 409); } await q(`insert into settings(key,value) values('open',$1) on conflict(key) do update set value=excluded.value`, [b.open ? '1' : '0']); },
-  async assign(b, { req }) { asAdmin(req); const id = ID(b.id), u = (await q(`select id,name from ustas where id=$1 and status='active'`, [ID(b.usta)]))[0]; if (!u) throw new Bad('Usta tapılmadı.'); await move(`update orders set status='qebul', usta=$2 where id=$1 and status in('yeni','admin') returning id`, [id, u.id]); await log(id, `Admin ${u.name} ustanı təyin etdi`); await tell(id, 'usta', (_, h) => `${h}: admin bu işi sizə təyin etdi. Müştəriyə zəng edin.`); await tell(id, 'musteri', (o, h) => `${h}: ustanız ${o.uname}. Sizə zəng edəcək.`); },
-  async confirmTel(b, { req }) { asAdmin(req); const id = ID(b.id); if (!await confirm(id, 'Admin nömrəni zənglə təsdiqlədi')) throw new Bad('Sifarişin vəziyyəti dəyişib.', 409); await q(`update orders set tel_ok=true where id=$1`, [id]); },
+  async testOrder(b, { req, ip }) { const adm = await asAdmin(req); return A.order({ ...b, name: 'Sınaq müştəri', tel: '0500000000', whn: 'Bu gün' }, { ip, test: true }); },
+  async setOpen(b, { req }) { const adm = await asAdmin(req, true); if (b.open && !strong) throw new Bad('Sayt sınaq rejimindədir. Sifarişləri hamıya açmaq üçün əvvəlcə admin parolunu ən azı 12 simvol edin.', 409); if (b.open && !(await q(`select 1 as x from ustas where status='active' limit 1`)).length) throw new Bad('Əvvəlcə ən azı bir ustanı yoxlayıb təsdiqləyin.', 409); if (b.open) { const i = (await A.status()).info; if (!i.email && !i.phone) throw new Bad('Əvvəlcə Ayarlar bölməsində əlaqə telefonu və ya e-poçt yazın.', 409); } await q(`insert into settings(key,value) values('open',$1) on conflict(key) do update set value=excluded.value`, [b.open ? '1' : '0']); },
+  async assign(b, { req }) { const adm = await asAdmin(req); const id = ID(b.id), u = (await q(`select id,name from ustas where id=$1 and status='active'`, [ID(b.usta)]))[0]; if (!u) throw new Bad('Usta tapılmadı.'); const old = (await q(`select u.chat from orders o join ustas u on u.id=o.usta where o.id=$1`, [id]))[0]; await move(`update orders set status='qebul', usta=$2, est=null, price=null, disc=0, used=0 where id=$1 and status in('yeni','admin','qebul','qiymet') and usta is distinct from $2 returning id`, [id, u.id]); if (old?.chat) await say(old.chat, `#${id} sifarişi başqa ustaya verildi.`); await log(id, `${adm.name} ${u.name} ustanı təyin etdi`); await tell(id, 'usta', (_, h) => `${h}: admin bu işi sizə təyin etdi. Müştəriyə zəng edin.`); await tell(id, 'musteri', (o, h) => `${h}: ustanız ${o.uname}. Sizə zəng edəcək.`); },
+  async confirmTel(b, { req }) { const adm = await asAdmin(req); const id = ID(b.id); if (!await confirm(id, adm.name + ' nömrəni zənglə təsdiqlədi')) throw new Bad('Sifarişin vəziyyəti dəyişib.', 409); await q(`update orders set tel_ok=true where id=$1`, [id]); },
   async info(b, { req }) {
-    asAdmin(req); const i = {}; for (const k of ['company', 'voen', 'address', 'phone', 'email']) i[k] = str(b[k] || '', 0, 200, 'Mətn çox uzundur.');
+    const adm = await asAdmin(req, true); const i = {}; for (const k of ['company', 'voen', 'address', 'phone', 'email']) i[k] = str(b[k] || '', 0, 200, 'Mətn çox uzundur.');
     if (i.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email)) throw new Bad('E-poçt düzgün deyil.'); if (i.voen && !/^\d{10}$/.test(i.voen)) throw new Bad('VÖEN 10 rəqəmdir.');
     await setS('info', JSON.stringify(i)); await setS('legal', b.legal ? '1' : '0');
   },
-  async msg(b, { req }) { asAdmin(req); if (b.del) await q(`delete from messages where id=$1`, [ID(b.id)]); else await q(`update messages set done=true where id=$1`, [ID(b.id)]); },
+  async warrSend(b, { req }) { const adm = await asAdmin(req), id = ID(b.id); await move(`update orders set warr='gedir' where id=$1 and comp is not null and not comp_done and warr is null returning id`, [id]); await log(id, adm.name + ' ustanı zəmanət təmirinə göndərdi'); await tell(id, 'usta', (_, h) => `${h}: zəmanət təmiri lazımdır. Müştəriyə zəng edin.`); await tell(id, 'musteri', (_, h) => `${h}: şikayətiniz qəbul olundu, usta zəmanət təmirinə gələcək.`); },
+  async link(b, { req }) { await asAdmin(req); return { path: 'izle.html#' + (await move(`select token from orders where id=$1`, [ID(b.id)])).token }; },
+  async pay(b, { req }) { const adm = await asAdmin(req), v = r2(Number(b.amount)); if (!v || Math.abs(v) > 10000) throw new Bad('Məbləği yazın.'); await q(`insert into payments(usta_id,amount,by_name) select id,$2::float8,$3 from ustas where id=$1`, [ID(b.id), v, adm.name]); },
+  async payments(b, { req }) { await asAdmin(req); return { rows: await q(`select amount,by_name,${ms('created')} as created from payments where usta_id=$1 order by id desc limit 50`, [ID(b.id)]) }; },
+  async setRules(b, { req }) {
+    await asAdmin(req, true); const n = (v, m) => { v = Number(v); if (!(v >= 0 && v <= m)) throw new Bad('Rəqəmləri yoxlayın.'); return v; };
+    await setS('rules', JSON.stringify({ first: n(b.first, 50), cash: n(b.cash, 50), cap: n(b.cap, 1000) }));
+  },
+  async setPrices(b, { req }) {
+    await asAdmin(req, true); const rows = String(b.text || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 60).map(l => { const m = l.match(/^(.{2,80}?)[\s:,;]+(\d{1,5})\s*[-–—,;]\s*(\d{1,5})$/); if (!m || +m[2] > +m[3]) throw new Bad(`Bu sətir düzgün deyil: “${l.slice(0, 60)}”. Belə yazın: Kran dəyişmək: 20-35`); return [m[1], +m[2], +m[3]]; });
+    await setS('prices', JSON.stringify(rows));
+  },
+  async teamAdd(b, { req }) { await asAdmin(req, true); const name = str(b.name, 2, 40, 'Ad yazın.'), login = str(b.login, 3, 30, 'Giriş adı ən az 3 simvol olmalıdır.').toLowerCase(); if (!/^[a-z0-9._-]+$/.test(login)) throw new Bad('Giriş adında yalnız a–z, rəqəm, nöqtə və tire olsun.'); const pass = randomBytes(9).toString('base64url'); if (!(await q(`insert into admins(name,login,pass) values($1,$2,$3) on conflict do nothing returning id`, [name, login, hash(pass)])).length) throw new Bad('Bu giriş adı var.', 409); return { login, pass }; },
+  async teamOff(b, { req }) { await asAdmin(req, true); await q(`update admins set active=not active where id=$1`, [ID(b.id)]); },
+  async stats(b, { req }) {
+    await asAdmin(req);
+    return { days: await q(`select to_char(g,'DD.MM') as d, coalesce((select n from visits v where v.day=g::date and k='visit'),0) as visit, coalesce((select n from visits v where v.day=g::date and k='form'),0) as form, (select count(*)::int from orders o where o.area<>99 and o.tel<>'994500000000' and exists(select 1 from log l where l.order_id=o.id and l.text='Sifariş yaradıldı' and l.at::date=g::date)) as orders, (select count(*)::int from orders o where o.area<>99 and o.tel<>'994500000000' and o.finished::date=g::date) as done from generate_series(current_date-29,current_date,interval '1 day') g order by g`) };
+  },
+  /* Parollar, sessiya açarı və Telegram identifikatorları nüsxəyə düşmür */
+  async exportAll(b, { req }) {
+    await asAdmin(req, true); const pick = { orders: 'id,svc,area,prob,whn,name,tel,status,usta,est,price,disc,used,cb,rate,star,comp,comp_done,warr,created,finished', ustas: 'id,name,tel,skills,areas,exp,rate,checks,status,approved,created', payments: 'id,usta_id,amount,by_name,created', log: 'order_id,at,text', messages: 'id,name,contact,text,done,created', visits: 'day,k,n' }, out = { at: new Date().toISOString() };
+    for (const t in pick) out[t] = await q(`select ${pick[t]} from ${t}${t === 'orders' ? ' where area<>99' : ''}`); return out;
+  },
+  async msg(b, { req }) { const adm = await asAdmin(req); if (b.del) await q(`delete from messages where id=$1`, [ID(b.id)]); else await q(`update messages set done=true where id=$1`, [ID(b.id)]); },
   /* Canlı sistemin tam yoxlanması: müvəqqəti usta və sifariş yaradır, bütün yolu keçir, sonra silir */
   async selfTest(b, { req }) {
-    asAdmin(req); const steps = []; let uid, oid, name = '';
+    const adm = await asAdmin(req, true); const steps = []; let uid, oid, name = '';
     const ck = {}; const res = { setHeader: (k, v) => { ck.v = [].concat(v)[0].split(';')[0]; } }, ctx = () => ({ req: { headers: { cookie: ck.v } }, res, ip: 'self' + Date.now() });
     const step = async (t, f) => { name = t; await f(); steps.push({ t, ok: true }); }, must = (c, m) => { if (!c) throw new Error(m); };
     let t; const track = async s => must((await A.track({ token: t })).order.status === s, 'vəziyyət ' + s + ' deyil'), pw = randomBytes(12).toString('hex'), tel = '99400' + String(1e6 + randomBytes(4).readUInt32BE() % 8999999);
@@ -287,7 +376,7 @@ const A = {
       await step('Sifariş və ustaya çatması', async () => { const o = await A.order({ svc: 0, prob: 'Sistem yoxlaması', whn: 'Bu gün', name: 'Sistem', tel: '0500000000' }, { ip: 'self', test: true, self: true }); t = o.token; oid = o.id; const m = await A.me({}, ctx()); must(m.calls.some(c => c.id === oid), 'çağırış ustada görünmür'); must(!('tel' in m.calls[0]), 'nömrə vaxtından əvvəl görünür'); });
       await step('Ustanın qəbulu', async () => { await A.take({ id: oid, est: 40 }, ctx()); await track('qebul'); });
       await step('Yekun qiymət və müştərinin təsdiqi', async () => { await A.price({ id: oid, price: 45 }, ctx()); await track('qiymet'); await A.yes({ token: t }); await track('isde'); });
-      await step('İşin bitməsi və qazanc', async () => { await A.finish({ id: oid }, ctx()); await track('bitdi'); const d = (await A.me({}, ctx())).done[0]; must(d.price === 45 && d.rate === 0, 'hesab düzgün deyil'); });
+      await step('İşin bitməsi və qazanc', async () => { await A.extra({ id: oid, price: 50, note: 'Sınaq' }, ctx()); await A.extraNo({ token: t }); await A.finish({ id: oid }, ctx()); await track('bitdi'); const d = (await A.me({}, ctx())).done[0]; must(d.price === 45 && d.rate === 0, 'hesab düzgün deyil'); });
       await step('Qiymətləndirmə və şikayət', async () => { await A.star({ token: t, star: 5 }); await A.comp({ token: t, text: 'Sistem yoxlaması' }); await A.solve({ id: oid }, { req }); });
       if (BOT) await step('Telegram bot', async () => { const w = await tgCall('getWebhookInfo', {}); must(w?.ok && w.result.url.endsWith('/api/tg'), 'bot qoşulmayıb'); must(!w.result.last_error_message || Date.now() / 1000 - w.result.last_error_date > 600, w.result.last_error_message); });
     } catch (e) { steps.push({ t: name, ok: false, e: e instanceof Bad ? e.message : String(e.message).slice(0, 200) }); }
@@ -295,14 +384,14 @@ const A = {
     if (uid) await q(`delete from ustas where id=$1`, [uid]);
     return { steps };
   },
-  async drop(b, { req }) { asAdmin(req); const id = ID(b.id); await move(`update orders set status='legv' where id=$1 and status not in('bitdi','legv') returning id`, [id]); await log(id, 'Admin sifarişi ləğv etdi'); },
-  async checks(b, { req }) { asAdmin(req); const c = Array.isArray(b.checks) ? [...new Set(b.checks.map(Number))].filter(x => Number.isInteger(x) && x >= 0 && x < 5) : []; await q(`update ustas set checks=$2::jsonb where id=$1`, [ID(b.id), JSON.stringify(c)]); },
-  async approve(b, { req }) { asAdmin(req); await move(`update ustas set status='active', approved=coalesce(approved,now()) where id=$1 and status in('pending','blocked') and jsonb_array_length(checks)=5 returning id`, [ID(b.id)], 'Əvvəlcə 5 yoxlamanı tamamlayın.'); },
-  async block(b, { req }) { asAdmin(req); await move(`update ustas set status='blocked' where id=$1 and status='active' returning id`, [ID(b.id)]); },
-  async rate(b, { req }) { asAdmin(req); const r = b.rate === null ? null : Number(b.rate); if (r === null) await q(`update ustas set rate=null where id=$1`, [ID(b.id)]); else if (r === .12 || r === .15) await q(`update ustas set rate=$2 where id=$1`, [ID(b.id), r]); else throw new Bad('Komissiya düzgün deyil.'); },
-  async resetPass(b, { req }) { asAdmin(req); const p = randomBytes(6).toString('base64url'); await move(`update ustas set pass=$2 where id=$1 and status<>'deleted' returning id`, [ID(b.id), hash(p)]); return { pass: p }; },
-  async solve(b, { req }) { asAdmin(req); const id = ID(b.id); await move(`update orders set comp_done=true where id=$1 and comp is not null and not comp_done returning id`, [id]); await log(id, 'Şikayət həll olundu'); },
-  async wipe(b, { req }) { asAdmin(req); const id = ID(b.id); await move(`update orders set name='Silinib', tel='', chat=null, prob='Silinib', comp=case when comp is null then null else 'Silinib' end where id=$1 and status in('bitdi','legv') returning id`, [id], 'Yalnız bitmiş sifarişin məlumatı silinə bilər.'); await log(id, 'Müştəri məlumatı silindi'); },
+  async drop(b, { req }) { const adm = await asAdmin(req); const id = ID(b.id); await move(`update orders set status='legv' where id=$1 and status not in('bitdi','legv') returning id`, [id]); await log(id, adm.name + ' sifarişi ləğv etdi'); await tell(id, 'usta', (_, h) => `${h}: sifariş ləğv edildi.`); await tell(id, 'musteri', (_, h) => `${h}: sifariş ləğv edildi.`); },
+  async checks(b, { req }) { const adm = await asAdmin(req); const c = Array.isArray(b.checks) ? [...new Set(b.checks.map(Number))].filter(x => Number.isInteger(x) && x >= 0 && x < 5) : []; await q(`update ustas set checks=$2::jsonb where id=$1`, [ID(b.id), JSON.stringify(c)]); },
+  async approve(b, { req }) { const adm = await asAdmin(req); await move(`update ustas set status='active', approved=coalesce(approved,now()) where id=$1 and status in('pending','blocked') and jsonb_array_length(checks)=5 returning id`, [ID(b.id)], 'Əvvəlcə 5 yoxlamanı tamamlayın.'); },
+  async block(b, { req }) { const adm = await asAdmin(req); await move(`update ustas set status='blocked' where id=$1 and status='active' returning id`, [ID(b.id)]); },
+  async rate(b, { req }) { const adm = await asAdmin(req); const r = b.rate === null ? null : Number(b.rate); if (r === null) await q(`update ustas set rate=null where id=$1`, [ID(b.id)]); else if (r === .12 || r === .15) await q(`update ustas set rate=$2 where id=$1`, [ID(b.id), r]); else throw new Bad('Komissiya düzgün deyil.'); },
+  async resetPass(b, { req }) { const adm = await asAdmin(req); const p = randomBytes(6).toString('base64url'); await move(`update ustas set pass=$2 where id=$1 and status<>'deleted' returning id`, [ID(b.id), hash(p)]); return { pass: p }; },
+  async solve(b, { req }) { const adm = await asAdmin(req); const id = ID(b.id); await move(`update orders set comp_done=true where id=$1 and comp is not null and not comp_done returning id`, [id]); await log(id, adm.name + ' şikayəti bağladı'); },
+  async wipe(b, { req }) { const adm = await asAdmin(req); const id = ID(b.id); await move(`update orders set name='Silinib', tel='', chat=null, prob='Silinib', comp=case when comp is null then null else 'Silinib' end where id=$1 and status in('bitdi','legv') returning id`, [id], 'Yalnız bitmiş sifarişin məlumatı silinə bilər.'); await q(`delete from photos where order_id=$1`, [id]); await log(id, adm.name + ' müştəri məlumatını sildi'); },
 };
 
 export default async function handler(req, res) {
