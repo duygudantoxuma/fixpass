@@ -15,7 +15,7 @@
 *{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:88px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;font-weight:800;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.02em}
-h2{font-size:clamp(28px,4vw,44px)}h3{font-size:20px;font-weight:700;letter-spacing:-.01em}p{margin:0;max-width:62ch}ul,ol{margin:0;padding:0;list-style:none}img{max-width:100%;display:block}
+h2{font-size:clamp(28px,4vw,44px)}h3{font-size:20px;font-weight:700;letter-spacing:-.01em}p{margin:0;max-width:62ch}ul,ol{margin:0;padding:0;list-style:none}img{max-width:100%;display:block}[hidden]{display:none!important}
 .band{padding:clamp(64px,8vw,96px) max(5vw,16px)}.in{max-width:1200px;margin:auto}.lead{font-size:17px;color:var(--soft);margin-top:16px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 24px;border:0;border-radius:8px;background:var(--sun);color:#061247;font:600 16px/1.2 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,transform .15s}
 .btn:hover{background:#ffdf70;transform:translateY(-2px)}.btn:active{transform:none}
@@ -166,8 +166,8 @@ input:not([type=range]),select,textarea{width:100%;min-height:48px;padding:8px 1
 </style>
 <section class="band" id="sifaris"><div class="in"><div><h2>Problemi yazın, qalanı bizdə</h2>
 <form id="oform" novalidate><div><label for="oxid">Xidmət</label><select id="oxid"></select></div><div><label for="oray">Rayon</label><select id="oray"></select></div><div class="w"><label for="oprob">Nə baş verib?</label><textarea id="oprob" required placeholder="Məsələn: krandan su damır, bağlamaq olmur"></textarea></div>
-<div class="w"><span class="lab" id="dl">Nə vaxt gəlsin?</span><div class="radio" role="group" aria-labelledby="dl" id="days"></div></div><div><label for="osaat">Saat aralığı</label><select id="osaat"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option></select></div><div><label for="oad">Adınız</label><input id="oad" autocomplete="given-name" required></div><p class="err w" id="oerr" role="alert"></p></form></div>
-<div class="prev"><h3>Göndəriləcək mesaj</h3><pre id="omsg"></pre><a class="btn" id="ogo" href="#" target="_blank" rel="noopener">WhatsApp-da göndər</a><button class="btn" id="ocopy" type="button">Mesajı kopyala</button><p class="note" id="onote">Məlumatınız yalnız bu sifariş üçün istifadə olunur. Dəqiq ünvanı usta təyin olunandan sonra soruşuruq.</p></div></div></section>
+<div class="w"><span class="lab" id="dl">Nə vaxt gəlsin?</span><div class="radio" role="group" aria-labelledby="dl" id="days"></div></div><div><label for="osaat">Saat aralığı</label><select id="osaat"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option></select></div><div><label for="oad">Adınız</label><input id="oad" autocomplete="given-name" required></div><div class="w" id="otelbox" hidden><label for="otel">Telefon</label><input id="otel" type="tel" autocomplete="tel" placeholder="050 123 45 67"></div><p class="err w" id="oerr" role="alert"></p></form></div>
+<div class="prev"><h3 id="ptitle">Göndəriləcək mesaj</h3><pre id="omsg"></pre><a class="btn" id="ogo" href="#" target="_blank" rel="noopener">WhatsApp-da göndər</a><button class="btn" id="ocopy" type="button">Mesajı kopyala</button><p class="note" id="onote">Məlumatınız yalnız bu sifariş üçün istifadə olunur. Dəqiq ünvanı usta təyin olunandan sonra soruşuruq.</p></div></div></section>
 
 <style>
 #suallar{background:var(--tint)}#suallar .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:32px 64px}details{border-top:1.5px solid var(--line)}details:last-child{border-bottom:1.5px solid var(--line)}summary{cursor:pointer;padding:16px 40px 16px 0;font:700 18px/1.35 Montserrat,sans-serif;list-style:none;position:relative;min-height:56px}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:8px;top:22px;width:10px;height:10px;border:solid var(--link);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}details[open] summary::after{transform:translateY(5px) rotate(-135deg)}summary:hover{color:var(--link)}details p{padding-bottom:24px;color:var(--soft)}
@@ -211,10 +211,10 @@ const link=t=>`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t)}`;
 function order(){
   const day=document.querySelector('[name=day]:checked').value,urgent=day==="Təcili";$('osaat').disabled=urgent;
   const t=["Salam, FixPass!",`Xidmət: ${$('oxid').value}`,`Rayon: ${$('oray').value}`,`Problem: ${$('oprob').value.trim()||"…"}`,`Vaxt: ${urgent?day:day+", "+$('osaat').value}`,`Ad: ${$('oad').value.trim()||"…"}`].join("\n");
-  $('omsg').textContent=t;$('ogo').href=link(t);return t;
+  $('omsg').textContent=t;if($('ogo'))$('ogo').href=link(t);return t;
 }
 function master(){
-  $('ugo').href=link(["Salam, FixPass! Usta kimi qoşulmaq istəyirəm.",`Ad: ${$('uad').value.trim()}`,`İxtisas: ${$('uis').value}`,`Təcrübə: ${$('uil').value} il`,$('uqeyd').value.trim()&&`Qeyd: ${$('uqeyd').value.trim()}`].filter(Boolean).join("\n"));
+  if($('ugo'))$('ugo').href=link(["Salam, FixPass! Usta kimi qoşulmaq istəyirəm.",`Ad: ${$('uad').value.trim()}`,`İxtisas: ${$('uis').value}`,`Təcrübə: ${$('uil').value} il`,$('uqeyd').value.trim()&&`Qeyd: ${$('uqeyd').value.trim()}`].filter(Boolean).join("\n"));
 }
 function check(ids,err,text){
   const bad=ids.filter(i=>{const b=!$(i).value.trim()||!$(i).checkValidity();$(i).setAttribute('aria-invalid',b);return b});
@@ -242,6 +242,25 @@ const azn=n=>(Number.isInteger(n)?n:n.toFixed(2).replace('.',','))+" AZN";
 function bars(){const p=+$('job').value;$('jobv').textContent=azn(p);$('bars').innerHTML=[["İlk 3 ay, komissiya 0%",1],["Yüksək reytinqli usta, 12%",.88],["Standart, 15%",.85]].map(([n,k])=>`<div class="bar"><div><span>${n}</span><b>${azn(Math.round(p*k*100)/100)}</b></div><div class="trk"><i style="width:${k*100}%"></i></div></div>`).join('')}
 $('job').addEventListener('input',bars);
 bars();master();pick(0);
+
+/* ===== Onlayn rejim: baza qoşulub və admin qəbulu açıbsa, sifariş birbaşa sistemə gedir ===== */
+const call=async d=>{const r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+call({action:'status'}).then(({ready,open})=>{
+  if(ready){
+    document.querySelectorAll('[data-panel]').forEach(a=>a.href='usta.html');document.querySelector('.pan .pn').hidden=true;
+    $('uform').innerHTML='<h3 class="w">Usta kimi qoşulun</h3><p class="w">Onlayn qeydiyyatdan keçin. Şəxsiyyət, təcrübə, ixtisas, tövsiyələr və sınaq sifarişi yoxlanandan sonra paneliniz açılır.</p><a class="btn w" href="usta.html#qeydiyyat">Qeydiyyatdan keç</a>';
+  }
+  if(!open)return;
+  $('pre').hidden=true;$('otelbox').hidden=false;$('ptitle').textContent='Sifarişiniz';$('ocopy').hidden=true;
+  $('onote').innerHTML='Nömrəniz yalnız işi götürən ustaya və FixPass-a görünür. <a href="mexfilik.html">Məxfilik</a>';
+  const old=$('ogo'),b=document.createElement('button');b.className='btn';b.type='button';b.id='osend';b.style.cssText='margin:0;background:var(--sun);color:#061247;border:0';b.textContent='Usta çağır';old.replaceWith(b);
+  b.addEventListener('click',async()=>{
+    order();if(!check(['oprob','oad','otel'],'oerr',"Problemi, adınızı və telefonunuzu yazın."))return;
+    const day=document.querySelector('[name=day]:checked').value;b.disabled=true;b.textContent='Göndərilir…';
+    try{const r=await call({action:'order',svc:$('oxid').selectedIndex,area:$('oray').selectedIndex,prob:$('oprob').value,name:$('oad').value,tel:$('otel').value,whn:day==='Təcili'?day:day+', '+$('osaat').value});location.href='izle.html#'+r.token}
+    catch(e){$('oerr').textContent=e.message||'Göndərilmədi. Yenidən cəhd edin.';$('oerr').scrollIntoView({block:'center'});b.disabled=false;b.textContent='Usta çağır'}
+  });
+}).catch(()=>{});
 /* Nömrə yazılmayıbsa, düymələr göndərmir; nömrə əlavə olunan kimi özü aktivləşir */
 $('pre').hidden=!!WHATSAPP;
 if(!WHATSAPP)for(const [b,m] of [['ogo','oerr'],['ugo','uerr']]){
